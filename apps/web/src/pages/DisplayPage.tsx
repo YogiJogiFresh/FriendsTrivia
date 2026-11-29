@@ -107,11 +107,12 @@ export function DisplayPage() {
   const phaseRef = useRef(gamePhase)
   useLayoutEffect(() => { phaseRef.current = gamePhase }, [gamePhase])
   const revealAudio = gamePhase === 'REVEAL'
-  const isLinkAudio = Boolean(currentClue?.link) && !revealAudio
+  const revealMediaActive = revealAudio || (gamePhase === 'LEADERBOARD' && !game?.room.finalRound)
+  const isLinkAudio = Boolean(currentClue?.link) && !revealMediaActive
   const playlist = completeLinkPlaylist(isLinkAudio ? currentClue?.link?.mediaUrls : undefined)
   const playlistKey = JSON.stringify(playlist ?? null)
-  const activeMediaUrl = revealAudio ? currentRevealMediaUrl : isLinkAudio ? playlist?.[0] : currentMediaUrl
-  const playbackAttempt = isLinkAudio ? `${roomCode}:${game?.room.generation}:${game?.room.attempt}` : ''
+  const activeMediaUrl = revealMediaActive ? currentRevealMediaUrl : isLinkAudio ? playlist?.[0] : currentMediaUrl
+  const playbackAttempt = isLinkAudio || revealMediaActive ? `${roomCode}:${game?.room.generation}:${game?.room.attempt}` : ''
   const secondsRemaining = useCountdown(gamePhase === 'ANSWERS_CLOSED' ? undefined : game?.room.deadline,
     gamePhase === 'ANSWERS_CLOSED' ? 0 : game?.room.pausedSeconds ?? currentClue?.timerSeconds ?? 0)
   const audioRef = useRef<HTMLAudioElement>(null)
@@ -119,7 +120,7 @@ export function DisplayPage() {
   const audioOperation = useRef(0)
   const { delaySeconds, playCount } = isLinkAudio
     ? { delaySeconds: 0, playCount: 0 }
-    : playbackSettings(revealAudio ? currentClue?.revealMediaPlayback : currentClue?.mediaPlayback, revealAudio)
+    : playbackSettings(revealMediaActive ? currentClue?.revealMediaPlayback : currentClue?.mediaPlayback, revealMediaActive)
   const [audioReady, setAudioReady] = useState(false)
   const [audioError, setAudioError] = useState<string | null>(null)
   const [audioStatus, setAudioStatus] = useState<PlaybackState | 'buffering'>('idle')
@@ -153,7 +154,7 @@ export function DisplayPage() {
   const getPlayback = useCallback(() => {
     const audio = audioRef.current
     if (!audio || !currentClueId || !activeMediaUrl) return null
-    const key = JSON.stringify([currentClueId, revealAudio, activeMediaUrl, delaySeconds, playCount, playlistKey, playbackAttempt])
+    const key = JSON.stringify([currentClueId, revealMediaActive, activeMediaUrl, delaySeconds, playCount, playlistKey, playbackAttempt])
     if (playbackRef.current?.key !== key) {
       playbackRef.current?.player.dispose()
       if (audio.src !== new URL(activeMediaUrl, window.location.href).href || audio.error) {
@@ -186,7 +187,7 @@ export function DisplayPage() {
       }
     }
     return playbackRef.current.player
-  }, [currentClueId, revealAudio, activeMediaUrl, delaySeconds, playCount, playlistKey, playbackAttempt,
+  }, [currentClueId, revealMediaActive, activeMediaUrl, delaySeconds, playCount, playlistKey, playbackAttempt,
     setAudioReady, setAudioError, setAudioStatus])
 
   useEffect(() => {
@@ -239,7 +240,7 @@ export function DisplayPage() {
     if (
       gamePhase === 'ACCEPTING_ANSWERS' ||
       gamePhase === 'FINAL_QUESTION' ||
-      gamePhase === 'REVEAL' ||
+      revealMediaActive ||
       (isLinkAudio && gamePhase === 'ANSWERS_CLOSED')
     ) {
       if (activeMediaUrl) {
@@ -254,7 +255,7 @@ export function DisplayPage() {
     audio?.pause()
     audio?.removeAttribute('src')
     audio?.load()
-  }, [getPlayback, gamePhase, activeMediaUrl, isLinkAudio])
+  }, [getPlayback, gamePhase, activeMediaUrl, isLinkAudio, revealMediaActive])
 
   useEffect(() => {
     const audio = audioRef.current
@@ -287,7 +288,7 @@ export function DisplayPage() {
     const playingAudio =
       (gamePhase === 'ACCEPTING_ANSWERS' ||
         gamePhase === 'FINAL_QUESTION' ||
-        gamePhase === 'REVEAL' ||
+        revealMediaActive ||
         (isLinkAudio && gamePhase === 'ANSWERS_CLOSED')) &&
       Boolean(activeMediaUrl)
     playbackRef.current?.player.dispose()
@@ -409,7 +410,7 @@ export function DisplayPage() {
 
       {isLinkAudio && !playlist && (gamePhase === 'ACCEPTING_ANSWERS' || gamePhase === 'FINAL_QUESTION' || gamePhase === 'ANSWERS_CLOSED') ?
         <p role="alert">Link audio needs four available, different songs. Check the clue attachments.</p> : null}
-      {activeMediaUrl && (gamePhase === 'ACCEPTING_ANSWERS' || gamePhase === 'FINAL_QUESTION' || gamePhase === 'REVEAL' ||
+      {activeMediaUrl && (gamePhase === 'ACCEPTING_ANSWERS' || gamePhase === 'FINAL_QUESTION' || revealMediaActive ||
         (isLinkAudio && gamePhase === 'ANSWERS_CLOSED')) ? (
         <div className={styles.audioStatus}>
           <span role="status">{audioError ? 'Song could not play' : audioStatus === 'waiting' ? `Audio delay (${delaySeconds}s configured)`

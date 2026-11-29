@@ -100,6 +100,10 @@ they sit beside the leaderboard on wide screens and stack on narrow screens.
 Display presents multiple-choice results as colored bars, with percentages inside and player
 counts to the right; **No answer** is neutral. Host/player statistics keep their table view.
 
+On Shared Display, ordinary clues' reveal songs continue uninterrupted into the leaderboard,
+keeping their configured delay and play count. Pause/resume preserves playback; a finished song
+does not restart. Leaving the leaderboard stops it. Final Question playback is unchanged.
+
 ### Casting the shared display
 
 From the live host room, choose **Cast display**. FriendsTrivia provides the LAN audience-display
