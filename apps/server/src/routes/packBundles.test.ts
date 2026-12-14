@@ -42,6 +42,11 @@ describe('portable pack bundles', () => {
     expect(manifest.schemaVersion).toBe(2)
     const imported = await importPackBundle(bundle, packs, media, root) as typeof saved
     expect(imported.categories[0]?.clues[0]).toMatchObject({ finalQuestion, config })
+    const files = unzipSync(bundle)
+    const invalid = structuredClone(manifest)
+    invalid.pack.categories[0].clues[0].config.step = 101
+    files['pack.json'] = strToU8(JSON.stringify(invalid))
+    await expect(importPackBundle(zipSync(files), packs, media, root)).rejects.toThrow('step')
   })
   it('exports Link playlists as v3, deduplicates all references and remaps ordered song IDs on import', async () => {
     const root = fs.mkdtempSync(path.join(process.cwd(), '.test-link-bundle-'))

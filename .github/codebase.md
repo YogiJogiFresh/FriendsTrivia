@@ -79,6 +79,11 @@ phase/deadline/scoring decisions belong to the server.
 
 `lib\hostCommands.ts` chooses the next manual host action, preserving Final wagers
 after the ordinary board. AnswerPanel uses one guarded native form submission path.
+Active player answer/wager layouts keep actions outside their scrollable content.
+`lib\clueGains.ts` selects tied positive authoritative clue deltas for host results;
+settled nonrespondents map to zero, while unavailable results remain undefined.
+Display's Final-wager leaderboard opts into individual rendering, capped at five;
+normal leaderboards retain team grouping.
 Current-attempt answered-player IDs travel with full snapshots and the existing
 coalesced/fenced answer-progress updates; only host/Display render live names.
 `lib\answerBreakdown.ts` derives eligible choice percentages and exact named text
@@ -99,6 +104,10 @@ Explicit false keeps no-overbid scoring; Forced Player remains exact-match.
 `components\answers\PriceGuessDistribution.tsx` and `lib\priceGuessLayout.ts` show
 all real guesses on Display REVEAL only, with measured connected labels and a
 correct-price marker. The existing ordinary closest-three list remains below it.
+Shared `price-slider.ts` resolves unusable legacy steps and min-relative increments.
+Web imports its pure `@friends-trivia/shared/price-slider` subpath to avoid pulling
+runtime schema evaluation into the gameplay bundle. Pack saves/imports validate
+supplied steps with the shared schema; public snapshots and previews use safe defaults.
 
 ## Important subsystems and contracts
 

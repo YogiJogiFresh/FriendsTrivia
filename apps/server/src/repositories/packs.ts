@@ -3,6 +3,7 @@ import { domainFrom, type DomainSource } from '../sqliteStore.js'
 import { createId } from '../ids.js'
 import { isRevealGif } from '../gifs.js'
 import { getLinkConfig } from '../link.js'
+import { PriceSliderSchema, resolvePriceStep } from '@friends-trivia/shared'
 export type { PackSummary } from '../domain.js'
 
 export class PackRepository {
@@ -165,6 +166,11 @@ export function validatePack(input: {
           correctPrice < min ||
           correctPrice > max) {
           throw new Error('Price clues need valid bounds and a target inside the range')
+        }
+        if (!PriceSliderSchema.safeParse({
+          min, max, step: config.step === undefined ? resolvePriceStep(min, max, undefined) : config.step,
+        }).success) {
+          throw new Error('Price slider step must be a positive number no larger than Max minus Min')
         }
       }
     }

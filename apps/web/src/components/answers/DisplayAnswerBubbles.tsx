@@ -193,17 +193,19 @@ export function DisplayAnswerBubbles({ players, connected, progress, scope, paus
             <span className={styles.bubble} data-bubble={player.id}>{player.nickname}</span>
           </li>)}
         </ul>
-        <p className={styles.status} role="status" aria-atomic="true">
+        <p className={styles.status} role="status" aria-atomic="true" data-complete={complete}
+          data-celebrate={next.celebrate}>
           {!connected ? 'Answer status unavailable while reconnecting.'
-            : complete ? `Everyone's in! ${answered}/${total} players answered`
+            : complete ? `All players answered! ${answered}/${total}`
               : `${answered}${progress ? `/${total}` : ''} players answered`}
         </p>
         {next.celebrate ? <div className={styles.celebration} aria-hidden="true">
-          {Array.from({ length: 20 }, (_, index) => <i key={index} style={{
-            '--particle-x': `${index % 2 ? 96 : 4}%`,
-            '--particle-y': `${8 + Math.floor(index / 2) * 8}%`,
+          <span className={styles.burstRing} />
+          {Array.from({ length: 32 }, (_, index) => <i key={index} style={{
+            '--burst-x': `${Math.cos(index * 2.4) * (12 + index % 4 * 7)}vw`,
+            '--burst-y': `${Math.sin(index * 2.4) * (12 + index % 5 * 5)}vh`,
             '--particle-turn': `${index * 47}deg`,
-            '--particle-color': `var(--category-accent-${index % 3 + 1})`,
+            '--particle-color': `var(--category-accent-${index % 6 + 1})`,
           } as CSSProperties} />)}
         </div> : null}
       </div>

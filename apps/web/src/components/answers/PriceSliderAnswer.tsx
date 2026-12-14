@@ -1,4 +1,5 @@
 import type { ChangeEvent } from 'react'
+import { incrementPrice, resolvePriceStep, validPriceBounds } from '@friends-trivia/shared/price-slider'
 import styles from './PriceSliderAnswer.module.css'
 
 export interface PriceSliderAnswerProps {
@@ -25,6 +26,8 @@ export function PriceSliderAnswer({
   unitPrefix = '$',
   disabled = false,
 }: PriceSliderAnswerProps) {
+  const effectiveStep = resolvePriceStep(min, max, step)
+  if (!validPriceBounds(min, max)) return <p role="alert">This price range is unavailable. Ask the host to check the clue.</p>
   function clamp(next: number) {
     return Math.min(max, Math.max(min, next))
   }
@@ -39,9 +42,9 @@ export function PriceSliderAnswer({
         <button
           type="button"
           className={styles.stepButton}
-          aria-label={`Decrease by ${step}`}
+          aria-label={`Decrease by ${effectiveStep}`}
           disabled={disabled || value <= min}
-          onClick={() => onChange(clamp(value - step))}
+          onClick={() => onChange(incrementPrice(value, -1, min, max, effectiveStep))}
         >
           −
         </button>
@@ -52,9 +55,9 @@ export function PriceSliderAnswer({
         <button
           type="button"
           className={styles.stepButton}
-          aria-label={`Increase by ${step}`}
-          disabled={disabled || value >= max}
-          onClick={() => onChange(clamp(value + step))}
+          aria-label={`Increase by ${effectiveStep}`}
+          disabled={disabled || incrementPrice(value, 1, min, max, effectiveStep) <= value}
+          onClick={() => onChange(incrementPrice(value, 1, min, max, effectiveStep))}
         >
           +
         </button>
@@ -64,7 +67,7 @@ export function PriceSliderAnswer({
         type="range"
         min={min}
         max={max}
-        step={step}
+        step={effectiveStep}
         value={value}
         onChange={handleSliderChange}
         disabled={disabled}

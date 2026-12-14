@@ -38,6 +38,15 @@
   gap: var(--space-5);
 }
 
+.clueGain {
+  overflow-wrap: anywhere;
+}
+
+.clueGain strong {
+  color: var(--color-success);
+  white-space: nowrap;
+}
+
 .cluePanel {
   display: flex;
   flex-direction: column;

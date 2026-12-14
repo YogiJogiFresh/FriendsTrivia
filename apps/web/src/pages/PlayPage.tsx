@@ -87,6 +87,9 @@ export function PlayPage() {
   const specialVoteLocked = Boolean(
     playerId && game?.room.specialVotedPlayerIds.includes(playerId),
   )
+  const answering = game?.room.phase === 'ACCEPTING_ANSWERS' || game?.room.phase === 'FINAL_QUESTION'
+  const canAnswerClue = currentClue?.special !== 'forced_player' || game?.room.forcedPlayerId === playerId
+  const actionView = Boolean(game && !needsNickname && ((answering && canAnswerClue) || game.room.phase === 'FINAL_WAGER'))
   const forcedPlayer = game?.players.find(
     ({ id }) => id === game.room.forcedPlayerId,
   )
@@ -227,8 +230,24 @@ export function PlayPage() {
     }
   }
 
+  const answerPreamble = currentClue ? <>
+    {currentClue.special ? (
+      <div className={styles.specialBanner}>
+        <Badge tone="warning">{SPECIAL_DETAILS[currentClue.special].name}</Badge>
+        <span>{SPECIAL_DETAILS[currentClue.special].description}</span>
+      </div>
+    ) : null}
+    <div className={styles.timerRow}>
+      <span className={styles.clueValue}>
+        {game.room.finalRound ? 'Final Question' : `$${currentClue.value}`}
+      </span>
+      <GameTimer size="compact" secondsRemaining={secondsRemaining}
+        totalSeconds={currentClue.timerSeconds} paused={isPaused} />
+    </div>
+  </> : null
+
   return (
-    <div className={styles.shell}>
+    <div className={[styles.shell, actionView ? styles.actionShell : ''].join(' ')}>
       <header className={styles.topBar}>
         <span className={styles.topBarLeft}>
           <span className={styles.roomCode}>{game.room.code}</span>
@@ -287,6 +306,7 @@ export function PlayPage() {
               </>
             ) : (
               <form className={styles.wagerForm} onSubmit={handleWagerSubmit}>
+                <div className={styles.wagerFields}>
                 <p>You have {ownScore.toLocaleString()} points. How much will you wager?</p>
                 <TextField
                   label={`Wager (0–${maxWager.toLocaleString()})`}
@@ -298,9 +318,12 @@ export function PlayPage() {
                   onChange={(event) => setWagerDraft(event.target.value)}
                   error={wagerError ?? undefined}
                 />
+                </div>
+                <div className={styles.wagerActions}>
                 <Button type="submit" variant="primary" size="lg" fullWidth disabled={submitting || connection !== 'connected'}>
                   Lock wager
                 </Button>
+                </div>
               </form>
             )}
           </div>
@@ -341,33 +364,19 @@ export function PlayPage() {
         ) : null}
 
         {(game.room.phase === 'ACCEPTING_ANSWERS' || game.room.phase === 'FINAL_QUESTION') && currentClue ? (
-          <>
-            {currentClue.special ? (
-              <div className={styles.specialBanner}>
-                <Badge tone="warning">{SPECIAL_DETAILS[currentClue.special].name}</Badge>
-                <span>{SPECIAL_DETAILS[currentClue.special].description}</span>
-              </div>
-            ) : null}
-            <div className={styles.timerRow}>
-              <span className={styles.clueValue}>
-                {game.room.finalRound ? 'Final Question' : `$${currentClue.value}`}
-              </span>
-              <GameTimer
-                size="compact"
-                secondsRemaining={secondsRemaining}
-                totalSeconds={currentClue.timerSeconds}
-                paused={isPaused}
-              />
-            </div>
-            {currentClue.special !== 'forced_player' || game.room.forcedPlayerId === playerId ? (
-              <AnswerPanel
-                key={answerScopeKey}
-                clue={currentClue}
-                disabled={connection !== 'connected' || isPaused || answerSubmitted || submitting}
-                submitted={answerSubmitted}
-                onSubmit={handleAnswerSubmit}
-              />
+          canAnswerClue ? (
+            <AnswerPanel
+              key={answerScopeKey}
+              clue={currentClue}
+              disabled={connection !== 'connected' || isPaused || answerSubmitted || submitting}
+              submitted={answerSubmitted}
+              onSubmit={handleAnswerSubmit}
+            >
+              {answerPreamble}
+            </AnswerPanel>
             ) : (
+              <>
+              {answerPreamble}
               <div className={styles.centeredState}>
                 <h1>{forcedPlayer?.nickname ?? 'The selected player'} is answering</h1>
                 {currentClue.questionGif ? <>
@@ -376,8 +385,8 @@ export function PlayPage() {
                 </> : null}
                 <p>If they miss, everyone else receives ${currentClue.value}.</p>
               </div>
-            )}
-          </>
+              </>
+            )
         ) : null}
 
         {game.room.phase === 'ANSWERS_CLOSED' ? (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyAnswerProgress, cluesFromSnapshot, expectedRoomContext, playersFromSnapshot, priceResultsFromSnapshot, roomFromSnapshot, type RawSnapshot } from './snapshot'
+import { applyAnswerProgress, cluesFromSnapshot, expectedRoomContext, leaderboardFromPlayers, playersFromSnapshot, priceResultsFromSnapshot, roomFromSnapshot, type RawSnapshot } from './snapshot'
 
 const snapshot: RawSnapshot = {
   code: 'ABC123',
@@ -16,6 +16,11 @@ const snapshot: RawSnapshot = {
   players: [],
 }
 
+it('distinguishes settled nonrespondents with zero gain from unavailable clue results', () => {
+  const players = [{ playerId: 'alex', nickname: 'Alex', teamName: null, score: 100, connected: true }]
+  expect(leaderboardFromPlayers(players, new Map())[0]?.delta).toBe(0)
+  expect(leaderboardFromPlayers(players)[0]?.delta).toBeUndefined()
+})
 describe('expectedRoomContext', () => {
   it('carries the authoritative room and attempt context into mutations', () => {
     expect(expectedRoomContext(snapshot)).toEqual({
@@ -81,6 +86,11 @@ describe('answer progress', () => {
       expect(cluesFromSnapshot({ ...price, activeClue: { ...price.activeClue, answer: '$100',
         price: { ...price.activeClue.price, allowOverbid: false } } })[0])
         .toMatchObject({ allowOverbid: false, revealedPrice: undefined })
+    })
+    it('recovers unusable legacy steps without changing the source config or target', () => {
+      const activeClue = { ...price.activeClue, price: { min: 0, max: 0.5, step: 1, prefix: '$' } }
+      expect(cluesFromSnapshot({ ...price, activeClue })[0]).toMatchObject({ min: 0, max: 0.5, step: 0.5 })
+      expect(activeClue.price.step).toBe(1)
     })
     it('uses the revealed price, not a missing Final rank, to identify actual above-target guesses', () => {
       const revealed = { ...price, phase: 'REVEAL' as const, activeClue: { ...price.activeClue, answer: 100 },

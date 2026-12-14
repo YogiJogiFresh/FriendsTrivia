@@ -375,7 +375,7 @@ export function DisplayPage() {
   const fittedView = gamePhase === 'BOARD' || isQuestion || (gamePhase === 'REVEAL' && Boolean(currentClue))
 
   return (
-    <div className={[styles.shell, fittedView || gamePhase === 'LOBBY' ? styles.fittedShell : ''].join(' ')}>
+    <div className={[styles.shell, fittedView || gamePhase === 'LOBBY' || gamePhase === 'FINAL_WAGER' ? styles.fittedShell : ''].join(' ')}>
       <audio ref={audioRef} preload="auto" aria-label="Trivia music clip" />
       <header className={styles.topBar}>
         <span className={styles.brand}>FriendsTrivia</span>
@@ -470,13 +470,17 @@ export function DisplayPage() {
       ) : null}
 
       {game.room.phase === 'FINAL_WAGER' ? (
-        <div className={styles.main}>
+        <FittedClue zoom={1}>
           <span className={styles.categoryLabel}>Final Question</span>
           <p className={styles.cluePrompt}>Players, lock in your wagers.</p>
           <p>
             {game.wageredPlayerIds.length}/{game.players.length} wagers received
           </p>
-        </div>
+          <section className={styles.wagerLeaderboard} aria-label="Standings before Final Question">
+            <h2>{game.leaderboard.length > 5 ? 'Top 5 players' : 'Leaderboard'}</h2>
+            <Leaderboard entries={game.leaderboard.slice(0, 5)} individual />
+          </section>
+        </FittedClue>
       ) : null}
 
       {game.room.phase === 'SPECIAL_VOTE' ? (

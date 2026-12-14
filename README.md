@@ -80,15 +80,21 @@ the release must include all three artifacts for automatic updates to work.
 When the board is complete, **Start Final Question** opens the existing wager stage if the pack
 has a Final Question. It does not start automatically. After the Final leaderboard, choose
 **Finish game** to show the winners.
+During Final wagers, Shared Display shows the top five individual players and their scores,
+even in team games. Other leaderboards retain their normal team presentation.
 
 Enter submits a free-text answer just like **Submit answer**, including Link and Final Question.
+On phone answer and Final wager screens, content scrolls independently of the submit action.
+During Reveal and Leaderboard, host controls highlight everyone tied for the largest positive
+clue gain, including special awards, or show **No points gained this clue**.
 Host controls and Display show answered-player names in real time, without revealing their answers.
 Status-only player IDs are public progress data; player screens do not display the live names.
 On Display, answered names float across the clue area, including over the question, GIF and timer.
 Bubbles bounce apart with a brief silent glow when they meet; controls remain clickable.
 Measured crowding switches to a compact static layout, without a fixed player-count cutoff.
 Bubbles freeze during pause/reconnection and remain until Reveal or leaving the clue.
-A live all-answered transition gets one silent celebration; reduced motion uses static names.
+A live all-answered transition gets one silent confetti burst and **All players answered!**
+status; reduced motion keeps the status without the animation.
 Large rooms trade text size for keeping every name visible.
 
 At the leaderboard stage, host, Display and player screens show multiple-choice counts and
@@ -147,6 +153,11 @@ Packs contain ordered categories and clues:
 - `music_multiple_choice`: local audio, choices, correct answer, and optional accepted variants.
 - `music_free_text`: local audio, a correct answer, and accepted variants.
 - `price_slider`: target price, minimum, maximum, step, and display prefix.
+
+Price slider steps must be finite, positive and no larger than Max minus Min. Missing or
+unusable legacy steps resolve at runtime to the smaller of 1 and the range, without rewriting
+saved packs. New saves/imports reject invalid supplied steps. Slider touch targets and +/-
+controls support phone input; pricing and scoring rules are unchanged by this recovery.
 
 The editor's **Link · Four songs** option uses free-text answers with four distinct Media Library
 clips. Select the four songs in playback order and enter a delayed hint. The hint delay defaults

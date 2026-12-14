@@ -7,6 +7,7 @@
  * server's snapshot shape changes — components never see the raw shape.
  */
 import type { ServerClueType } from './apiClient'
+import { resolvePriceStep } from '@friends-trivia/shared/price-slider'
 import type { AudioPlaybackSettings } from './audioPlayback'
 import type {
   Category,
@@ -244,7 +245,7 @@ export function cluesFromSnapshot(snapshot: Pick<RawSnapshot, 'board' | 'usedClu
           type: uiType,
           min: active?.price?.min ?? 0,
           max: active?.price?.max ?? 100,
-          step: active?.price?.step ?? 1,
+          step: resolvePriceStep(active?.price?.min ?? 0, active?.price?.max ?? 100, active?.price?.step),
           unitPrefix: active?.price?.prefix ?? '$',
           allowOverbid: active?.price?.allowOverbid !== false,
           revealedPrice: typeof active?.answer === 'number' ? active.answer : undefined,
@@ -268,7 +269,7 @@ export function leaderboardFromPlayers(
         teamName: player.teamName,
         score: player.score,
         rank: index + 1,
-        delta: scoreDeltas?.get(player.playerId),
+        delta: scoreDeltas ? scoreDeltas.get(player.playerId) ?? 0 : undefined,
       }
     })
 }

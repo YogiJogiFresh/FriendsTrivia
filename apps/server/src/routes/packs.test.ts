@@ -13,6 +13,42 @@ afterEach(async () => {
     await cleanup()
 })
 describe('pack deletion', () => {
+  it.each([false, true])('validates price steps without replacing a valid pack (final: %s)', async (finalQuestion) => {
+    const database = openDatabase(':memory:'), packs = new PackRepository(database)
+    const pack = await packs.create({ title: 'Steps' }), app = Fastify()
+    await registerPackRoutes(app, packs)
+    cleanups.push(async () => { await app.close(); database.close() })
+    const payload = { title: 'Steps', status: 'ready', categories: [{ title: 'Prices', clues: [
+      { type: 'price_slider', boardValue: 100, prompt: 'Price?', finalQuestion,
+        config: { min: 0, max: 0.5, correctPrice: 0.25, step: 0.05 } },
+    ] }] }
+    expect((await app.inject({ method: 'PUT', url: `/api/packs/${pack.id}`, payload })).statusCode).toBe(200)
+    const revision = (await packs.get(pack.id))!.revision
+    for (const step of [0, -1, 1, null, '0.1', [], {}]) {
+      const bad = structuredClone(payload)
+      Object.assign(bad.categories[0]!.clues[0]!.config, { step })
+      const response = await app.inject({ method: 'PUT', url: `/api/packs/${pack.id}`, payload: bad })
+      expect(response.statusCode).toBe(400)
+      expect(response.json().error).toContain('step')
+      expect((await packs.get(pack.id))!.revision).toBe(revision)
+    }
+    const legacy = structuredClone(payload)
+    Reflect.deleteProperty(legacy.categories[0]!.clues[0]!.config, 'step')
+    expect((await app.inject({ method: 'PUT', url: `/api/packs/${pack.id}`, payload: legacy })).statusCode).toBe(200)
+    const rooms = new RoomRepository(database), engine = new GameEngine(database, rooms, 'http://localhost')
+    cleanups.push(() => engine.dispose())
+    let { room } = await rooms.create(pack.id, { timerSeconds: 30, speedBonusMax: 0,
+      priceRankPercentages: [1], uniqueNicknames: true }, 4)
+    const joined = await rooms.join(room, 'Fixture player')
+    room = await engine.startGame(room)
+    if (finalQuestion) {
+      room = await engine.startFinalRound(room)
+      await engine.submitFinalWager(room, joined.player.id, 0)
+      room = (await rooms.getById(room.id))!
+      room = await engine.startFinalQuestion(room)
+    } else room = await engine.selectClue(room, (await packs.get(pack.id))!.categories[0]!.clues[0]!.id)
+    expect((await engine.publicSnapshot(room)).activeClue?.price?.step).toBe(0.5)
+  })
   it.each([false, true])('saves price overbid rules without replacing a valid pack on malformed values (final: %s)', async (finalQuestion) => {
     const database = openDatabase(':memory:'), packs = new PackRepository(database)
     const pack = await packs.create({ title: 'Prices' })

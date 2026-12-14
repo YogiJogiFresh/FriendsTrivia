@@ -1,4 +1,5 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type ReactNode } from 'react'
+import { validPriceBounds } from '@friends-trivia/shared/price-slider'
 import type { Clue } from '../../data/types'
 import { Button } from '../common'
 import { QuestionGif } from '../common/QuestionGif'
@@ -25,6 +26,7 @@ export interface AnswerPanelProps {
   submitted?: boolean
   /** Rejections retain the draft; success locks the answer. */
   onSubmit?: (submission: AnswerSubmission) => void | Promise<void>
+  children?: ReactNode
 }
 
 type Phase = 'answering' | 'submitting' | 'submitted'
@@ -33,7 +35,7 @@ type Phase = 'answering' | 'submitting' | 'submitted'
  * Renders the correct control for a clue's type and drives the shared
  * single-submit flow: one accepted answer per player and clue attempt.
  */
-export function AnswerPanel({ clue, disabled = false, submitted = false, onSubmit }: AnswerPanelProps) {
+export function AnswerPanel({ clue, disabled = false, submitted = false, onSubmit, children }: AnswerPanelProps) {
   const [phase, setPhase] = useState<Phase>('answering')
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null)
   const [freeText, setFreeText] = useState('')
@@ -44,8 +46,9 @@ export function AnswerPanel({ clue, disabled = false, submitted = false, onSubmi
   const hasAnswer = useMemo(() => {
     if (clue.type === 'music-multiple-choice') return selectedOptionId !== null
     if (clue.type === 'music-free-text') return freeText.trim().length > 0
-    return true
-  }, [clue.type, selectedOptionId, freeText])
+    return validPriceBounds(clue.min, clue.max) && Number.isFinite(priceValue) &&
+      priceValue >= clue.min && priceValue <= clue.max
+  }, [clue, selectedOptionId, freeText, priceValue])
 
   async function handleSubmitClick() {
     if (pending.current || disabled || submitted || phase === 'submitted' || !hasAnswer) return
@@ -74,6 +77,8 @@ export function AnswerPanel({ clue, disabled = false, submitted = false, onSubmi
       event.preventDefault()
       void handleSubmitClick()
     }}>
+      <div className={styles.content}>
+      {children}
       {!isSubmitted || clue.questionGif || clue.link ?
         <p className={styles.prompt} aria-live={clue.link ? 'polite' : undefined}>{clue.prompt}</p> : null}
       {clue.questionGif ? <QuestionGif key={`${clue.id}-${clue.questionGif.url}`} gif={clue.questionGif} /> : null}
@@ -111,13 +116,16 @@ export function AnswerPanel({ clue, disabled = false, submitted = false, onSubmi
         </>
       ) : null}
 
+      </>}
+      </div>
+      {!isSubmitted ? <div className={styles.footer}>
       {submitError ? <p role="alert" className={styles.submitError}>{submitError}</p> : null}
       <div className={styles.actions}>
         <Button type="submit" variant="primary" size="lg" fullWidth disabled={controlsDisabled || !hasAnswer}>
           {phase === 'submitting' ? 'Submitting...' : 'Submit answer'}
         </Button>
       </div>
-      </>}
+      </div> : null}
     </form>
   )
 }

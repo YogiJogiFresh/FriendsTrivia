@@ -46,14 +46,30 @@
 .slider {
   width: 100%;
   appearance: none;
+  min-height: 44px;
+  height: 44px;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  outline-offset: 4px;
+  touch-action: pan-y;
+  margin: 0;
+}
+
+.slider::-webkit-slider-runnable-track {
   height: 12px;
   border-radius: var(--radius-pill);
   background: var(--color-border);
-  outline-offset: 4px;
+}
+
+.slider::-moz-range-track {
+  height: 12px;
+  border-radius: var(--radius-pill);
+  background: var(--color-border);
 }
 
 .slider::-webkit-slider-thumb {
   appearance: none;
+  margin-top: -10px;
   width: 32px;
   height: 32px;
   border-radius: 50%;

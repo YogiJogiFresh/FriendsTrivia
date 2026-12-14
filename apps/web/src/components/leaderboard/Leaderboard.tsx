@@ -5,11 +5,12 @@ import styles from './Leaderboard.module.css'
 export interface LeaderboardProps {
   entries: LeaderboardEntry[]
   highlightPlayerId?: string
+  individual?: boolean
 }
 
 /** Ranked list view, used mid-game on the shared display and host controls. */
-export function Leaderboard({ entries, highlightPlayerId }: LeaderboardProps) {
-  const teamMode = entries.some((entry) => entry.teamName)
+export function Leaderboard({ entries, highlightPlayerId, individual = false }: LeaderboardProps) {
+  const teamMode = !individual && entries.some((entry) => entry.teamName)
   if (teamMode) {
     const teams = new Map<string, LeaderboardEntry[]>()
     for (const entry of entries) {

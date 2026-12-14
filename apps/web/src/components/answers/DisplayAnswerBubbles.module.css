@@ -75,8 +75,26 @@
   overflow-wrap: anywhere;
 }
 
+.status[data-complete='true'] {
+  justify-self: center;
+  border: 2px solid var(--color-amber);
+  border-radius: var(--radius-pill);
+  background: var(--color-surface);
+  color: var(--color-amber);
+  font-size: clamp(1rem, 2.5vw, 2rem);
+  font-weight: var(--font-weight-bold);
+  padding: var(--space-2) var(--space-5);
+  max-width: 100%;
+}
+
+.status[data-celebrate='true'] {
+  animation: answer-pop 650ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+
 .stage[data-frozen='true'] .bubble,
+.stage[data-frozen='true'] .status,
 .stage[data-frozen='true'] .celebration,
+.stage[data-frozen='true'] .burstRing,
 .stage[data-frozen='true'] .celebration i {
   animation-play-state: paused;
 }
@@ -122,23 +140,36 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  animation: celebrate var(--duration-celebrate) ease-out both;
+  z-index: 2;
+  overflow: hidden;
+  animation: celebrate 1800ms ease-out both;
 }
 
 .celebration i {
   position: absolute;
-  left: var(--particle-x);
-  top: var(--particle-y);
-  width: 5px;
-  height: 9px;
+  left: 50%;
+  top: 45%;
+  width: 8px;
+  height: 16px;
   background: var(--particle-color);
   transform: rotate(var(--particle-turn));
-  animation: confetti var(--duration-celebrate) ease-out both;
+  animation: confetti 1800ms cubic-bezier(0.15, 0.7, 0.3, 1) both;
 }
 
-.stage[data-compact='true'] .celebration {
-  top: auto;
-  height: calc(var(--roster-height) + 2rem);
+.celebration i:nth-child(3n) {
+  border-radius: 50%;
+  height: 8px;
+}
+
+.burstRing {
+  position: absolute;
+  left: 50%;
+  top: 45%;
+  width: 8rem;
+  height: 8rem;
+  border: 3px solid var(--color-teal);
+  border-radius: 50%;
+  animation: answer-ring 950ms ease-out both;
 }
 
 @keyframes celebrate {
@@ -147,12 +178,24 @@
 }
 
 @keyframes confetti {
-  from { transform: translateY(-4px) rotate(var(--particle-turn)); }
-  to { transform: translateY(8px) rotate(calc(var(--particle-turn) + 150deg)); }
+  0% { transform: scale(0) rotate(var(--particle-turn)); }
+  15% { opacity: 1; }
+  100% { transform: translate(var(--burst-x), calc(var(--burst-y) + 12vh)) rotate(calc(var(--particle-turn) + 360deg)); }
+}
+
+@keyframes answer-ring {
+  from { transform: translate(-50%, -50%) scale(0.2); opacity: 0.8; }
+  to { transform: translate(-50%, -50%) scale(4); opacity: 0; }
+}
+
+@keyframes answer-pop {
+  from { transform: scale(0.85); }
+  to { transform: scale(1); }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .bubble { animation: none; }
+  .status[data-celebrate='true'] { animation: none; }
   .celebration { display: none; animation: none; }
   .celebration i { animation: none; }
 }

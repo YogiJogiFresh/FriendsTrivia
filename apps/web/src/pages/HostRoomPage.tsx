@@ -24,6 +24,7 @@ import {
 import styles from './HostRoomPage.module.css'
 import { AnsweredPlayers } from '../components/answers/AnsweredPlayers'
 import { RoundResults } from '../components/leaderboard/RoundResults'
+import { mostGained } from '../lib/clueGains'
 
 /**
  * Live host-control shell. Every action here is a `host:command` sent
@@ -91,6 +92,7 @@ export function HostRoomPage() {
   const phase = room.phase
   const nextAction = nextHostAction(game)
   const isPaused = phase === 'PAUSED'
+  const gainLeaders = phase === 'REVEAL' || phase === 'LEADERBOARD' ? mostGained(game.leaderboard) : undefined
   const wageredCount = game.wageredPlayerIds.length
   const allPlayersWagered = players.length > 0 && wageredCount === players.length
   const allAnswered = game.connection === 'connected' &&
@@ -152,6 +154,11 @@ export function HostRoomPage() {
 
       <div className={styles.layout}>
         <div className={styles.stage}>
+          {gainLeaders ? <Card>
+            <p className={styles.clueGain} role="status">{gainLeaders.length
+              ? <>Most gained this clue: {gainLeaders.map(entry => entry.nickname).join(', ')} <strong>+{gainLeaders[0]!.delta!.toLocaleString()} points</strong></>
+              : 'No points gained this clue.'}</p>
+          </Card> : null}
           {phase === 'LOBBY' ? (
             <Card>
               <RosterList players={players} onKickPlayer={(playerId) => run('kick', { playerId })} />

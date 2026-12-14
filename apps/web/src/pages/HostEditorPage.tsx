@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { resolvePriceStep } from '@friends-trivia/shared/price-slider'
 import type { ChangeEvent } from 'react'
 import { usePacks } from '../data/hooks'
 import {
@@ -1089,7 +1090,11 @@ export function HostEditorPage() {
                               <TextField
                                 label="Step"
                                 type="number"
-                                value={clue.config.step ?? 1}
+                                min={Number.MIN_VALUE}
+                                max={Math.max(0, (clue.config.max ?? 100) - (clue.config.min ?? 0))}
+                                step="any"
+                                hint="Must be positive and no larger than Max minus Min."
+                                value={clue.config.step ?? resolvePriceStep(clue.config.min ?? 0, clue.config.max ?? 100, undefined)}
                                 onChange={(event) =>
                                   updateClue(selectedCategory.key, clue.key, {
                                     config: { ...clue.config, step: Number(event.target.value) },

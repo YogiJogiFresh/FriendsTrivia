@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { randomInt } from 'node:crypto'
-import { createPriceAnswerScorer, matchFreeTextAnswer, priceDistancesEqual, scoreMusicAnswer, } from '@friends-trivia/shared'
+import { createPriceAnswerScorer, matchFreeTextAnswer, priceDistancesEqual, resolvePriceStep, scoreMusicAnswer, } from '@friends-trivia/shared'
 import type { AttemptRef, GameClue, RoundOutcome, RoundResult, ScoreAward, Submission } from '../domain.js'
 import { domainFrom, type DomainSource } from '../sqliteStore.js'
 import { createId } from '../ids.js'
@@ -1172,7 +1172,7 @@ export class GameEngine extends EventEmitter {
     return {
       min: Number(config.min ?? 0),
       max: Number(config.max ?? 100),
-      step: Number(config.step ?? 1),
+      step: resolvePriceStep(Number(config.min ?? 0), Number(config.max ?? 100), config.step),
       prefix: typeof config.prefix === 'string' ? config.prefix : '$',
       allowOverbid: config.allowOverbid !== false,
     }

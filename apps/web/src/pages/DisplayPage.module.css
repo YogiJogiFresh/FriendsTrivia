@@ -66,6 +66,14 @@
   margin-inline: auto;
 }
 
+.wagerLeaderboard {
+  width: min(100%, 48rem);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  text-align: left;
+}
+
 .fittedShell {
   height: 100svh;
   height: 100dvh;
