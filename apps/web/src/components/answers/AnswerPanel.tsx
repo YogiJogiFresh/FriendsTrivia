@@ -2,7 +2,6 @@ import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { validPriceBounds } from '@friends-trivia/shared/price-slider'
 import type { Clue } from '../../data/types'
 import { Button } from '../common'
-import { QuestionGif } from '../common/QuestionGif'
 import { FreeTextAnswer } from './FreeTextAnswer'
 import { MultipleChoiceAnswer } from './MultipleChoiceAnswer'
 import { PriceSliderAnswer } from './PriceSliderAnswer'
@@ -81,7 +80,6 @@ export function AnswerPanel({ clue, disabled = false, submitted = false, onSubmi
       {children}
       {!isSubmitted || clue.questionGif || clue.link ?
         <p className={styles.prompt} aria-live={clue.link ? 'polite' : undefined}>{clue.prompt}</p> : null}
-      {clue.questionGif ? <QuestionGif key={`${clue.id}-${clue.questionGif.url}`} gif={clue.questionGif} /> : null}
 
       {isSubmitted ? <p className={styles.submittedState} role="status">Submitted</p> : <>
       {clue.type === 'music-multiple-choice' ? (

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { CSSProperties, FormEvent } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
 import { usePlayerRoom } from '../data/hooks'
 import { useCountdown } from '../data/hooks/useCountdown'
@@ -17,7 +17,6 @@ import {
   TextField,
 } from '../components'
 import type { AnswerSubmission } from '../components'
-import { QuestionGif } from '../components/common/QuestionGif'
 import styles from './PlayPage.module.css'
 import { RoundResults } from '../components/leaderboard/RoundResults'
 
@@ -80,7 +79,10 @@ export function PlayPage() {
   }, [needsNickname, initialNickname, join, game])
 
   const currentClue = game?.clues.find((clue) => clue.id === game.currentClueId) ?? null
-  const secondsRemaining = useCountdown(game?.room.deadline, currentClue?.timerSeconds ?? 0)
+  const secondsRemaining = useCountdown(
+    game?.room.phase === 'ANSWERS_CLOSED' ? undefined : game?.room.deadline,
+    game?.room.phase === 'ANSWERS_CLOSED' ? 0 : game?.room.pausedSeconds ?? currentClue?.timerSeconds ?? 0,
+  )
   const ownScore = game?.players.find((player) => player.id === playerId)?.score ?? 0
   const maxWager = Math.max(0, ownScore)
   const wagerLocked = Boolean(playerId && game?.wageredPlayerIds.includes(playerId))
@@ -89,7 +91,7 @@ export function PlayPage() {
   )
   const answering = game?.room.phase === 'ACCEPTING_ANSWERS' || game?.room.phase === 'FINAL_QUESTION'
   const canAnswerClue = currentClue?.special !== 'forced_player' || game?.room.forcedPlayerId === playerId
-  const actionView = Boolean(game && !needsNickname && ((answering && canAnswerClue) || game.room.phase === 'FINAL_WAGER'))
+  const actionView = Boolean(game && !needsNickname && (answering || game.room.phase === 'FINAL_WAGER'))
   const forcedPlayer = game?.players.find(
     ({ id }) => id === game.room.forcedPlayerId,
   )
@@ -210,6 +212,13 @@ export function PlayPage() {
 
   const connection = game.connection
   const isPaused = game.room.phase === 'PAUSED'
+  const showCountdown = answering && currentClue
+  const countdownActive = showCountdown && connection === 'connected'
+  const timeRatio = Math.min(Math.max(secondsRemaining, 0) / Math.max(currentClue?.timerSeconds ?? 0, 1), 1)
+  const countdownStyle = countdownActive ? {
+    '--countdown-tint': `${(1 - timeRatio) * 12}%`,
+    '--countdown-color': timeRatio <= 0.2 ? 'var(--color-danger)' : 'var(--color-warning)',
+  } as CSSProperties : undefined
 
   function handleAnswerSubmit(submission: AnswerSubmission) {
     return submitAnswer(submission.answer)
@@ -237,17 +246,14 @@ export function PlayPage() {
         <span>{SPECIAL_DETAILS[currentClue.special].description}</span>
       </div>
     ) : null}
-    <div className={styles.timerRow}>
-      <span className={styles.clueValue}>
-        {game.room.finalRound ? 'Final Question' : `$${currentClue.value}`}
-      </span>
-      <GameTimer size="compact" secondsRemaining={secondsRemaining}
-        totalSeconds={currentClue.timerSeconds} paused={isPaused} />
-    </div>
+    <p className={styles.clueValue}>
+      {game.room.finalRound ? 'Final Question' : `$${currentClue.value}`}
+    </p>
   </> : null
 
   return (
-    <div className={[styles.shell, actionView ? styles.actionShell : ''].join(' ')}>
+    <div className={[styles.shell, actionView ? styles.actionShell : '', countdownActive ? styles.timedShell : ''].join(' ')}
+      style={countdownStyle}>
       <header className={styles.topBar}>
         <span className={styles.topBarLeft}>
           <span className={styles.roomCode}>{game.room.code}</span>
@@ -260,6 +266,14 @@ export function PlayPage() {
         </span>
         <ConnectionStatusPill status={connection} />
       </header>
+
+      {showCountdown ? (
+        <div className={styles.countdown}>
+          {connection === 'connected' ? (
+            <GameTimer variant="line" secondsRemaining={secondsRemaining} totalSeconds={currentClue.timerSeconds} />
+          ) : <p role="status">Syncing timer...</p>}
+        </div>
+      ) : null}
 
       {connection !== 'connected' ? <ReconnectBanner status={connection} /> : null}
       {reconnectError ? <div className={styles.centeredState}>
@@ -375,17 +389,12 @@ export function PlayPage() {
               {answerPreamble}
             </AnswerPanel>
             ) : (
-              <>
-              {answerPreamble}
-              <div className={styles.centeredState}>
+              <div className={[styles.centeredState, styles.observerContent].join(' ')}>
+                {answerPreamble}
                 <h1>{forcedPlayer?.nickname ?? 'The selected player'} is answering</h1>
-                {currentClue.questionGif ? <>
-                  <p>{currentClue.prompt}</p>
-                  <QuestionGif key={`${currentClue.id}-${currentClue.questionGif.url}`} gif={currentClue.questionGif} />
-                </> : null}
+                {currentClue.questionGif ? <p>{currentClue.prompt}</p> : null}
                 <p>If they miss, everyone else receives ${currentClue.value}.</p>
               </div>
-              </>
             )
         ) : null}
 
@@ -394,7 +403,6 @@ export function PlayPage() {
             <h1>Answers locked</h1>
             {currentClue?.questionGif || currentClue?.link ? <>
               <p>{currentClue.prompt}</p>
-              {currentClue.questionGif ? <QuestionGif key={`${currentClue.id}-${currentClue.questionGif.url}`} gif={currentClue.questionGif} /> : null}
             </> : null}
             {currentClue?.special ? (
               <div className={styles.specialBanner}>

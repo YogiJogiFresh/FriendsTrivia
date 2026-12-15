@@ -80,6 +80,9 @@ phase/deadline/scoring decisions belong to the server.
 `lib\hostCommands.ts` chooses the next manual host action, preserving Final wagers
 after the ordinary board. AnswerPanel uses one guarded native form submission path.
 Active player answer/wager layouts keep actions outside their scrollable content.
+PlayPage keeps a line countdown outside scrolling clue content, with a deadline-derived
+player-local background tint that neutralizes during reconnect and clears on clue exit.
+Player question views omit GIFs; reveal GIFs and Display/editor GIF rendering are unchanged.
 `lib\clueGains.ts` selects tied positive authoritative clue deltas for host results;
 settled nonrespondents map to zero, while unavailable results remain undefined.
 Display's Final-wager leaderboard opts into individual rendering, capped at five;

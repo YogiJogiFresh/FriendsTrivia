@@ -85,6 +85,10 @@ even in team games. Other leaderboards retain their normal team presentation.
 
 Enter submits a free-text answer just like **Submit answer**, including Link and Final Question.
 On phone answer and Final wager screens, content scrolls independently of the submit action.
+Player clue screens keep a countdown bar and seconds at the top, including after submitting.
+A subtle background tint strengthens as time runs out; it clears when answers close and
+does not animate under reduced motion. Question GIFs stay on Display and Board Preview,
+not player screens; player answer-reveal GIFs are unchanged.
 During Reveal and Leaderboard, host controls highlight everyone tied for the largest positive
 clue gain, including special awards, or show **No points gained this clue**.
 Host controls and Display show answered-player names in real time, without revealing their answers.
@@ -161,9 +165,9 @@ controls support phone input; pricing and scoring rules are unchanged by this re
 
 The editor's **Link · Four songs** option uses free-text answers with four distinct Media Library
 clips. Select the four songs in playback order and enter a delayed hint. The hint delay defaults
-to 10 seconds (whole seconds from 0 to 300). Players can answer immediately; the text and optional
-question GIF appear on Display/player screens when the delay expires. Link can also be the Final
-Question, starting only after wagering.
+to 10 seconds (whole seconds from 0 to 300). Players can answer immediately; the hint appears on
+Display/player screens when the delay expires, with the optional question GIF on Display only.
+Link can also be the Final Question, starting only after wagering.
 
 For Link clues, **Answer reveal > Songs and artists** accepts optional multiline text
 (up to 2000 characters). It appears beneath the correct answer on Display, player screens

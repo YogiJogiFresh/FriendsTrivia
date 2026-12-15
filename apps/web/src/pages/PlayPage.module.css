@@ -7,6 +7,23 @@
   padding-bottom: var(--safe-bottom);
 }
 
+.timedShell {
+  background-color: color-mix(in srgb, var(--countdown-color) var(--countdown-tint), var(--color-bg));
+  transition: background-color 1s linear;
+}
+
+.countdown {
+  flex-shrink: 0;
+  padding: var(--space-2) var(--space-4);
+  min-height: 2.5rem;
+}
+
+.countdown p {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-sm);
+}
+
 .topBar {
   flex-shrink: 0;
   display: flex;
@@ -186,12 +203,9 @@
   padding-block: var(--space-3);
 }
 
-.timerRow {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-2);
-  justify-content: center;
+.observerContent {
+  overflow: auto;
+  justify-content: flex-start;
 }
 
 .specialBanner {
@@ -229,4 +243,10 @@
   background: rgba(10, 14, 26, 0.85);
   padding: var(--space-4);
   text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .timedShell {
+    transition: none;
+  }
 }
