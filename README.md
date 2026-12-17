@@ -83,6 +83,16 @@ has a Final Question. It does not start automatically. After the Final leaderboa
 During Final wagers, Shared Display shows the top five individual players and their scores,
 even in team games. Other leaderboards retain their normal team presentation.
 
+After joining, players see their own dog doing **Happy Wiggle** until the game starts.
+**Pause wiggle** and **Resume wiggle** affect only that player's lobby animation.
+
+On Shared Display, everyone tied for the largest positive clue gain celebrates on
+the clue leaderboard. **Finish game** celebrates all top scorers or every member
+of the winning teams, including ties, above the podium. Each winner gets a random
+**Happy Hop**, **Happy Flip** or **Happy Wiggle** that stays the same across displays
+and reconnects for that result. The dogs sit still after two cycles (9.6 seconds).
+System reduced motion shows still dogs in both the lobby and results.
+
 Enter submits a free-text answer just like **Submit answer**, including Link and Final Question.
 On phone answer and Final wager screens, content scrolls independently of the submit action.
 Player clue screens keep a countdown bar and seconds at the top, including after submitting.

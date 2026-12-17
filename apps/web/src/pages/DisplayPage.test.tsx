@@ -1,0 +1,60 @@
+import { renderToStaticMarkup } from 'react-dom/server'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { useRoomWatch } from '../data/hooks'
+import type { GameState } from '../data/types'
+import { DisplayPage } from './DisplayPage'
+
+vi.mock('../data/hooks', () => ({ useRoomWatch: vi.fn() }))
+vi.mock('react-router-dom', () => ({ useParams: () => ({ roomCode: 'TEST' }) }))
+
+let game: GameState
+const render = () => renderToStaticMarkup(<DisplayPage />)
+
+beforeEach(() => {
+  vi.stubGlobal('document', { fullscreenElement: null })
+  game = {
+    room: { code: 'TEST', generation: 'game', attempt: 1, phase: 'LEADERBOARD', joinUrl: '', locked: false,
+      stateVersion: 1, finalRound: true, hasFinalQuestion: true, teams: [], specialVotedPlayerIds: [] },
+    categories: [], players: [], clues: [], currentClueId: 'clue', wageredPlayerIds: [], connection: 'connected',
+    leaderboard: Array.from({ length: 16 }, (_, i) => ({
+      playerId: `p${i}`, nickname: `Player ${i}`, avatarId: 'A2', teamName: null, score: 100, rank: i + 1, delta: 10,
+    })),
+  }
+  vi.mocked(useRoomWatch).mockReturnValue({ game, loading: false, error: null })
+})
+
+afterEach(() => vi.unstubAllGlobals())
+
+it('draws per player, not avatar or position, and keeps the pick on reconnect', () => {
+  const picks = () => [...render().matchAll(/data-motion="(\w+)"/g)].map(match => match[1])
+  const first = picks()
+  expect(first).toHaveLength(16)
+  expect(new Set(first)).toEqual(new Set(['hop', 'flip', 'wiggle']))
+  game.leaderboard.reverse()
+  game.room.stateVersion++
+  game.connection = 'reconnecting'
+  expect(picks()).toEqual([...first].reverse())
+  expect(render()).toContain('animation-play-state:paused')
+  game.room.attempt = 2
+  expect(picks()).not.toEqual([...first].reverse())
+})
+
+it('celebrates only positive clue winners, not Final wagers', () => {
+  for (const entry of game.leaderboard) entry.delta = 0
+  expect(render()).not.toContain('/avatars/victory/')
+  game.leaderboard[0]!.delta = 1
+  expect(render().match(/data-motion=/g)).toHaveLength(1)
+  game.room.phase = 'FINAL_WAGER'
+  expect(render()).not.toContain('/avatars/victory/')
+})
+
+it('puts every tied champion above the podium, including name-only seats', () => {
+  game.room.phase = 'FINISHED'
+  game.leaderboard[0]!.avatarId = undefined
+  const html = render()
+  const strip = html.slice(html.indexOf('Game winners'), html.indexOf('</section>', html.indexOf('Game winners')))
+  expect(strip).toContain('Player 0')
+  expect(strip).toContain('Player 15')
+  expect(strip.match(/data-motion=/g)).toHaveLength(15)
+  expect(html.indexOf('/avatars/A2.webp')).toBeGreaterThan(html.indexOf('Game winners'))
+})

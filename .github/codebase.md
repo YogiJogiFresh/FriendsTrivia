@@ -86,6 +86,15 @@ Active player answer/wager layouts keep actions outside their scrollable content
 and active scores. Live views use the roster and leaderboard snapshot mappings.
 Older seats without a dog remain name-only.
 
+`components/avatars/VictoryDog.tsx` uses `public/avatars/victory/<id>.webp`
+instead of the portrait strip. Each lossless sheet has three columns (Hop, Flip,
+Wiggle) of 51 square 80px frames, ending seated. PlayPage loops Wiggle only
+for the joined player's own lobby seat, with a local pause control. DisplayPage
+uses `lib/clueGains.ts` for positive clue leaders and final individual/team
+winners above the podium. `lib/victoryMotion.ts` picks a repeatable motion per
+result and player ID, independent of roster order. Display runs two cycles.
+Both surfaces freeze on disconnection and respect reduced motion.
+
 PlayPage keeps a line countdown outside scrolling clue content, with a deadline-derived
 player-local background tint that neutralizes during reconnect and clears on clue exit.
 Player question views omit GIFs; reveal GIFs and Display/editor GIF rendering are unchanged.

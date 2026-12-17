@@ -8,7 +8,9 @@ import { createAudioPlayback, playbackSettings, playbackFailureMessages } from '
 import type { PlaybackState } from '../lib/audioPlayback'
 import { diagnosticsEnabled, mediaIdentity, traceEvent } from '../lib/diagnostics'
 import { completeLinkPlaylist } from '../lib/linkClues'
-import { mostGained } from '../lib/clueGains'
+import { finalWinners, mostGained } from '../lib/clueGains'
+import { victoryMotion } from '../lib/victoryMotion'
+import type { GameState } from '../data/types'
 import {
   Button,
   Badge,
@@ -22,7 +24,7 @@ import {
   TutorialSlideshow,
 } from '../components'
 import { QuestionGif } from '../components/common/QuestionGif'
-import { Avatar } from '../components/avatars/Avatar'
+import { VictoryDog } from '../components/avatars/VictoryDog'
 import { DisplayLobbyRoster } from '../components/lobby/DisplayLobbyRoster'
 import { DisplayAnswerBubbles } from '../components/answers/DisplayAnswerBubbles'
 import { PriceGuessDistribution } from '../components/answers/PriceGuessDistribution'
@@ -31,6 +33,36 @@ import styles from './DisplayPage.module.css'
 
 const SILENT_AUDIO =
   'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQQAAACAgICA'
+
+function WinnerStrip({ game }: { game: GameState }) {
+  const { room, leaderboard } = game
+  const final = room.phase === 'FINISHED'
+  const winners = final ? finalWinners(leaderboard) : mostGained(leaderboard)
+  if (!winners?.length) return null
+  const teams = final && leaderboard.some(entry => entry.teamName)
+  const result = JSON.stringify([room.code, room.generation, room.phase,
+    ...(final ? [] : [game.currentClueId, room.attempt])])
+
+  return (
+    <section className={styles.clueGains} aria-labelledby="winners-title">
+      <h2 id="winners-title">{final ? 'Game winners' : 'Most gained this clue'}</h2>
+      <ul key={result}>
+        {winners.map(entry => (
+          <li key={entry.playerId}>
+            <VictoryDog id={entry.avatarId} motion={victoryMotion(result, entry.playerId)}
+              size={final ? '120px' : '80px'} paused={game.connection !== 'connected'} />
+            <span>{entry.nickname}</span>
+            {final ? (
+              teams ? <strong>{entry.teamName ?? 'Unassigned'}</strong> : null
+            ) : (
+              <strong>+{entry.delta!.toLocaleString()} {entry.delta === 1 ? 'point' : 'points'}</strong>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
 
 function FittedClue({ zoom, children }: { zoom: number; children: ReactNode }) {
   const frameRef = useRef<HTMLDivElement>(null)
@@ -372,7 +404,6 @@ export function DisplayPage() {
   }
 
   const isPaused = game.room.phase === 'PAUSED'
-  const gainLeaders = gamePhase === 'LEADERBOARD' ? mostGained(game.leaderboard) : undefined
   const isQuestion = Boolean(currentClue) && (questionPhase ||
     (isPaused && questionContext.scope === questionScope && questionContext.active))
   const fittedView = gamePhase === 'BOARD' || isQuestion || (gamePhase === 'REVEAL' && Boolean(currentClue))
@@ -603,20 +634,7 @@ export function DisplayPage() {
 
       {game.room.phase === 'LEADERBOARD' ? (
         <div className={styles.main}>
-          {gainLeaders?.length ? (
-            <section className={styles.clueGains} aria-labelledby="clue-gains-title">
-              <h2 id="clue-gains-title">Most gained this clue</h2>
-              <ul>
-                {gainLeaders.map(entry => (
-                  <li key={entry.playerId}>
-                    <Avatar id={entry.avatarId} size="2em" />
-                    <span>{entry.nickname}</span>
-                    <strong>+{entry.delta!.toLocaleString()} {entry.delta === 1 ? 'point' : 'points'}</strong>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
+          <WinnerStrip game={game} />
           <RoundResults entries={game.leaderboard} breakdown={game.answerBreakdown} choicePresentation="bars" />
         </div>
       ) : null}
@@ -624,6 +642,7 @@ export function DisplayPage() {
       {game.room.phase === 'FINISHED' ? (
         <div className={styles.main}>
           <span className={styles.categoryLabel}>Final results</span>
+          <WinnerStrip game={game} />
           <Podium entries={game.leaderboard} />
           <Leaderboard entries={game.leaderboard} />
         </div>

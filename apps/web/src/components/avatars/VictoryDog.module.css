@@ -1,0 +1,23 @@
+.dog {
+  display: inline-block;
+  flex: none;
+  image-rendering: pixelated;
+  background-size: 300% 5100%;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.dog[data-motion='flip'] { background-position-x: 50%; }
+.dog[data-motion='wiggle'] { background-position-x: 100%; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .dog {
+    animation: celebrate 4.8s steps(50, end) both;
+  }
+}
+
+/* Each column has 50 frames at 60ms, then a seated pose for the rest of the loop. */
+@keyframes celebrate {
+  from { background-position-y: 0%; }
+  62.5%, 100% { background-position-y: 100%; }
+}

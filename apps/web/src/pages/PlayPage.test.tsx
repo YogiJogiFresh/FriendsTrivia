@@ -39,6 +39,29 @@ beforeEach(() => {
 
 const render = () => renderToStaticMarkup(<PlayPage />)
 
+describe('joined lobby', () => {
+  it('loops only the local dog until the game starts', () => {
+    game.room.phase = 'LOBBY'
+    game.players = ['other', 'alex'].map((id, i) => ({
+      id, nickname: id, teamName: null, score: 0, connected: true, avatarId: i ? 'F1' : 'A1',
+    }))
+    const html = render()
+    expect(html).toContain('/avatars/victory/F1.webp')
+    expect(html).not.toContain('/avatars/victory/A1.webp')
+    expect(html).toContain('data-motion="wiggle"')
+    expect(html).toContain('animation-iteration-count:infinite')
+    expect(html).toContain('Pause wiggle')
+    game.room.phase = 'BOARD'
+    expect(render()).not.toMatch(/victory\/|Pause wiggle/)
+  })
+
+  it('omits the dog and its control for a legacy seat', () => {
+    game.room.phase = 'LOBBY'
+    game.players = [{ id: 'alex', nickname: 'Alex', teamName: null, score: 0, connected: true }]
+    expect(render()).not.toMatch(/victory\/|Pause wiggle/)
+  })
+})
+
 describe('player clue presentation', () => {
   it('shows the saved avatar beside the player name without mounting the picker after joining', () => {
     game.players = [{ id: 'alex', nickname: 'Alex', teamName: null, score: 0, connected: true, avatarId: 'F1' }]

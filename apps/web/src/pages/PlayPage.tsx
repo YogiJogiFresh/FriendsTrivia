@@ -1,5 +1,7 @@
 import { useState } from 'react'
+import { isAvatarId } from '@friends-trivia/shared/avatars'
 import { Avatar } from '../components/avatars/Avatar'
+import { VictoryDog } from '../components/avatars/VictoryDog'
 import { AvatarPicker } from '../components/avatars/AvatarPicker'
 import type { CSSProperties, FormEvent } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
@@ -21,6 +23,19 @@ import {
 import type { AnswerSubmission } from '../components'
 import styles from './PlayPage.module.css'
 import { RoundResults } from '../components/leaderboard/RoundResults'
+
+function LobbyDog({ id, connected }: { id: string; connected: boolean }) {
+  const [paused, setPaused] = useState(false)
+  return (
+    <>
+      <VictoryDog id={id} motion="wiggle" size="min(160px, 24svh)" loop paused={paused || !connected} />
+      <Button className={styles.wiggleControl} variant="secondary" disabled={!connected}
+        onClick={() => setPaused(value => !value)}>
+        {paused ? 'Resume wiggle' : 'Pause wiggle'}
+      </Button>
+    </>
+  )
+}
 
 /**
  * Player phone controller shell. Designed for one-thumb use: the primary
@@ -281,6 +296,10 @@ export function PlayPage() {
       <main className={styles.main}>
         {game.room.phase === 'LOBBY' ? (
           <div className={styles.centeredState}>
+            {isAvatarId(seat?.avatarId) ? (
+              <LobbyDog key={`${game.room.code}:${game.room.generation}:${playerId}`}
+                id={seat.avatarId} connected={connection === 'connected'} />
+            ) : null}
             <h1>You&apos;re in!</h1>
             <p>Waiting for the host to start the game…</p>
             <RosterList players={game.players} />
