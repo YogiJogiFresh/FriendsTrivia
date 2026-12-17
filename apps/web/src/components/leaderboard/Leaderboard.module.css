@@ -35,6 +35,12 @@
   white-space: nowrap;
 }
 
+.nickname:has([data-avatar]) {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .score {
   font-family: var(--font-mono);
   font-weight: var(--font-weight-bold);

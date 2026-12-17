@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import type { Player } from '../../data/types'
 import { bubbleCompletion } from '../../lib/bubbleCompletion'
+import { Avatar } from '../avatars/Avatar'
 import { canFloatBubbles, containBubble, createBubbleBody, stepBubbles, type BubbleBody, type BubbleSize } from '../../lib/bubbleMotion'
 import styles from './DisplayAnswerBubbles.module.css'
 
@@ -25,7 +26,7 @@ export function DisplayAnswerBubbles({ players, connected, progress, scope, paus
   const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [compact, setCompact] = useState(true)
   const ordered = [...players].sort((a, b) => a.id.localeCompare(b.id))
-  const roster = JSON.stringify(ordered.map(player => [player.id, player.nickname]))
+  const roster = JSON.stringify(ordered.map(player => [player.id, player.nickname, player.avatarId]))
   const answered = ordered.filter(player => player.hasAnsweredCurrentClue).length
   const answeredIds = JSON.stringify(ordered.filter(player => player.hasAnsweredCurrentClue).map(player => player.id))
   const total = progress?.total ?? players.length
@@ -190,7 +191,9 @@ export function DisplayAnswerBubbles({ players, connected, progress, scope, paus
         <ul ref={list} className={styles.roster} aria-label="Players who answered">
           {ordered.map(player => <li key={player.id} className={styles.slot}
             aria-hidden={!player.hasAnsweredCurrentClue} data-answered={Boolean(player.hasAnsweredCurrentClue)}>
-            <span className={styles.bubble} data-bubble={player.id}>{player.nickname}</span>
+            <span className={styles.bubble} data-bubble={player.id}>
+              <Avatar id={player.avatarId} size="1.35em" paused={frozen || !player.hasAnsweredCurrentClue} /> {player.nickname}
+            </span>
           </li>)}
         </ul>
         <p className={styles.status} role="status" aria-atomic="true" data-complete={complete}

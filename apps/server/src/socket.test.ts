@@ -102,6 +102,20 @@ async function disconnected(game: Awaited<ReturnType<typeof fixture>>, playerId:
 }
 
 describe('socket persistence acknowledgements', () => {
+  it('rejects invalid avatars before allocating a seat and allows shared picks', async () => {
+    const game = await fixture()
+    const code = game.room.code
+    expect((await emit(await game.client(), 'player:join', {
+      code, nickname: 'Alex', avatarId: 'https://example.com/dog',
+    })).ok).toBe(false)
+    expect(await game.rooms.listPlayers(game.room.id)).toHaveLength(0)
+    for (const nickname of ['Alex', 'Sam']) {
+      const joined = await emit<Joined>(await game.client(), 'player:join', { code, nickname, avatarId: 'I5' })
+      expect(joined.data?.snapshot.players).toContainEqual(expect.objectContaining({ nickname, avatarId: 'I5' }))
+    }
+    expect((await game.engine.hostSnapshot(game.room)).players.map(player => player.avatarId)).toEqual(['I5', 'I5'])
+  })
+
   it('replays a Link after answers close without changing its hint clock, attempt or answer deadline', async () => {
     const game = await fixture(false, false, true)
     await game.rooms.join(game.room, 'Link player')
@@ -470,7 +484,7 @@ describe('socket persistence acknowledgements', () => {
   it('reconnects the original seat with a private current-answer receipt and blocks connected-seat takeover', async () => {
     const game = await fixture()
     const original = await game.client()
-    const joined = (await emit<Joined>(original, 'player:join', { code: game.room.code, nickname: 'Alex' })).data!
+    const joined = (await emit<Joined>(original, 'player:join', { code: game.room.code, nickname: 'Alex', avatarId: 'F1' })).data!
     const other = await game.client()
     expect(await emit(other, 'player:reconnect', { code: game.room.code, playerId: joined.playerId, reconnectToken: joined.reconnectToken }))
       .toMatchObject({ ok: false, code: 'seat_connected' })
@@ -485,6 +499,7 @@ describe('socket persistence acknowledgements', () => {
     const restored = await emit<PlayerSnapshot>(other, 'player:reconnect', {
       code: game.room.code, playerId: joined.playerId, reconnectToken: joined.reconnectToken,
     })
+    expect(restored.data?.players[0]?.avatarId).toBe('F1')
     expect(restored).toMatchObject({ ok: true, data: { ownSubmission: {
       clueId: game.clueId, attempt: room.state.attempt, window: room.state.window, roomGeneration: room.ref.generation,
     } } })
@@ -496,7 +511,7 @@ describe('socket persistence acknowledgements', () => {
   it('approves a same-name Cosmos seat at capacity with joining locked and keeps credentials private', async () => {
     const game = await fixture(true)
     const original = await game.client()
-    const joined = (await emit<Joined>(original, 'player:join', { code: game.room.code, nickname: 'Alex' })).data!
+    const joined = (await emit<Joined>(original, 'player:join', { code: game.room.code, nickname: 'Alex', avatarId: 'A1' })).data!
     for (let index = 1; index < 50; index++) await game.rooms.join(game.room, `Player ${index}`)
     await game.engine.adjustScore(game.room, joined.playerId, 123, 'Existing score')
     await game.rooms.setJoiningLocked(game.room.id, true)
@@ -529,6 +544,7 @@ describe('socket persistence acknowledgements', () => {
     expect((await emit(host, 'host:recovery-decision', decision)).ok).toBe(true)
     await vi.waitFor(() => expect(approved.length).toBe(2))
     expect(approved[0]).toMatchObject({ playerId: joined.playerId, nickname: 'Alex' })
+    expect(approved[0]!.snapshot.players.find(p => p.playerId === joined.playerId)?.avatarId).toBe('A1')
     expect(approved[0]!.reconnectToken).not.toBe(joined.reconnectToken)
     expect(approved[1]!.reconnectToken).toBe(approved[0]!.reconnectToken)
     expect(commits.mock.calls.filter(([command]) => command.change.kind === 'recover')).toHaveLength(1)

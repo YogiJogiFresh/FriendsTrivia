@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
+import { isAvatarId } from '@friends-trivia/shared/avatars'
 import type { DomainStore, LoadedRoom, RoomChange, RoomRef, RoomStore } from '../domain.js'
 import { DomainError } from '../domain.js'
 import type { GameSettings, PlayerRecord, PlayerScore, RoomRecord, RoomState } from '../game/types.js'
@@ -103,7 +104,8 @@ export class RoomRepository {
     return ref ? (await this.store.load(ref)).room : undefined
   }
   isHost(room: RoomRecord, token: string): boolean { return tokenMatches(token, room.hostTokenHash) }
-  async join(room: RoomRecord, nickname: string, teamName?: string) {
+  async join(room: RoomRecord, nickname: string, teamName?: string, avatarId?: string) {
+    if (avatarId !== undefined && !isAvatarId(avatarId)) throw new Error('Choose a valid avatar')
     return this.runRoom(room.id, async () => {
       const current = this.current().room
       if (current.joiningLocked || current.status === 'finished' || current.status === 'abandoned')
@@ -115,6 +117,7 @@ export class RoomRepository {
       if (teams.length && !canonicalTeam) throw new Error('Choose a valid team')
       const reconnectToken = createToken(), now = new Date().toISOString()
       const player: PlayerRecord = { id: createId(), roomId: room.id, nickname, teamName: canonicalTeam ?? null,
+        avatarId,
         reconnectTokenHash: hashToken(reconnectToken), connected: true, kicked: false, joinedAt: now, lastSeenAt: now }
       this.setChange({ kind: 'join', player })
       return { player, reconnectToken }
@@ -176,7 +179,7 @@ export class RoomRepository {
     const scores = context?.loaded.ref.id === roomId ? context.loaded.activeScores : (await this.store.load(await this.ref(roomId))).activeScores
     const change = context?.change
     if (change?.kind === 'join') return [...scores, { playerId: change.player.id, nickname: change.player.nickname,
-      teamName: change.player.teamName, connected: true, score: 0 }]
+      teamName: change.player.teamName, avatarId: change.player.avatarId, connected: true, score: 0 }]
     if (change?.kind === 'kick') return scores.filter(({ playerId }) => playerId !== change.playerId)
     if (change?.kind === 'connection' || change?.kind === 'recover')
       return scores.map((score) => score.playerId === change.playerId

@@ -74,7 +74,7 @@ the release must include all three artifacts for automatic updates to work.
 2. Open the printed LAN URL on the host computer.
 3. Use **Host a Game** to create or import a pack, arrange categories and clues, and select a pack. Optionally enter 2-8 team names and enable clue specials before creating the room.
 4. Open the shared display on the TV/projector and confirm that its audio test plays through the room speakers.
-5. Players scan the QR code or open the LAN URL, enter the four-character room code, and choose a team when teams are enabled.
+5. Players scan the QR code or enter the four-character room code. Enter a nickname, keep the random dog or tap **Change** to pick from 60, choose a team if prompted, then tap **Join**. Players can share a dog. Reconnecting or recovering a seat restores its original dog.
 6. Start the game, select clues from the host control, and use the reveal/leaderboard controls between clues.
 
 When the board is complete, **Start Final Question** opens the existing wager stage if the pack

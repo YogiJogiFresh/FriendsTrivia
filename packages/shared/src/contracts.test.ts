@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { ClientEventSchemas } from './socket.js'
 import {
   ActivePublicClueSchema,
   ClueSchema,
@@ -10,6 +11,16 @@ import {
   RelativeContentPathSchema,
   PriceSliderSchema,
 } from './contracts.js'
+
+it('accepts optional roster IDs, not image URLs or unknown picks', () => {
+  const join = ClientEventSchemas['player:join']
+  const player = { requestId: 'request-1', roomCode: 'ABCD', nickname: 'Alex' }
+  expect(join.parse(player)).toEqual(player)
+  expect(join.parse({ ...player, avatarId: 'F1' }).avatarId).toBe('F1')
+  for (const avatarId of ['I6', 'https://example.com/image', 'constructor', null, 1]) {
+    expect(join.safeParse({ ...player, avatarId }).success).toBe(false)
+  }
+})
 
 const validManifest = {
   schemaVersion: 1,

@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
+import { Avatar } from '../components/avatars/Avatar'
+import { AvatarPicker } from '../components/avatars/AvatarPicker'
 import type { CSSProperties, FormEvent } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
 import { usePlayerRoom } from '../data/hooks'
@@ -32,7 +34,6 @@ export function PlayPage() {
   const { roomCode = '----' } = useParams<{ roomCode: string }>()
   const location = useLocation()
   const initialNickname = (location.state as { nickname?: string } | null)?.nickname ?? ''
-  const attemptedAutoJoin = useRef(false)
 
   const {
     game,
@@ -64,26 +65,13 @@ export function PlayPage() {
   const [wagerDraft, setWagerDraft] = useState('0')
   const [wagerError, setWagerError] = useState<string | null>(null)
 
-  useEffect(() => {
-    if (
-      needsNickname &&
-      initialNickname &&
-      game &&
-      game.room.teams.length === 0 &&
-      !game.players.some((player) => player.nickname.toLocaleLowerCase() === initialNickname.trim().toLocaleLowerCase()) &&
-      !attemptedAutoJoin.current
-    ) {
-      attemptedAutoJoin.current = true
-      void join(initialNickname)
-    }
-  }, [needsNickname, initialNickname, join, game])
-
   const currentClue = game?.clues.find((clue) => clue.id === game.currentClueId) ?? null
   const secondsRemaining = useCountdown(
     game?.room.phase === 'ANSWERS_CLOSED' ? undefined : game?.room.deadline,
     game?.room.phase === 'ANSWERS_CLOSED' ? 0 : game?.room.pausedSeconds ?? currentClue?.timerSeconds ?? 0,
   )
-  const ownScore = game?.players.find((player) => player.id === playerId)?.score ?? 0
+  const seat = game?.players.find((player) => player.id === playerId)
+  const ownScore = seat?.score ?? 0
   const maxWager = Math.max(0, ownScore)
   const wagerLocked = Boolean(playerId && game?.wageredPlayerIds.includes(playerId))
   const specialVoteLocked = Boolean(
@@ -123,14 +111,15 @@ export function PlayPage() {
     const matchingSeat = game?.players.find((player) =>
       player.nickname.trim().toLocaleLowerCase() === nicknameDraft.trim().toLocaleLowerCase())
     const waiting = recovery?.status === 'pending' || recovery?.status === 'requesting'
-    function handleJoin(event: FormEvent) {
+    function handleJoin(event: FormEvent<HTMLFormElement>) {
       event.preventDefault()
-      if (nicknameDraft.trim().length === 0) return
+      if (matchingSeat || waiting || joining || nicknameDraft.trim().length === 0) return
       if (game?.room.teams.length && !teamDraft) {
         setTeamError('Choose your team before joining.')
         return
       }
-      void join(nicknameDraft.trim(), teamDraft || undefined)
+      const avatarId = new FormData(event.currentTarget).get('avatarId')
+      if (typeof avatarId === 'string') void join(nicknameDraft.trim(), teamDraft || undefined, avatarId)
     }
 
     return (
@@ -144,16 +133,20 @@ export function PlayPage() {
               onChange={(event) => setNicknameDraft(event.target.value)}
               placeholder="e.g. Jamie"
               maxLength={24}
-              disabled={waiting}
+              disabled={waiting || joining}
               autoFocus
               autoComplete="off"
               error={joinError ?? undefined}
             />
+            <div hidden={Boolean(matchingSeat) || waiting}>
+              <AvatarPicker key={`${roomCode}:${game?.room.generation}`} disabled={joining || waiting || Boolean(matchingSeat)} />
+            </div>
             {game?.room.teams.length && !matchingSeat ? (
               <label className={styles.teamSelectField}>
                 <select
                   className={styles.teamSelect}
                   aria-label="Choose your team"
+                  disabled={joining}
                   value={teamDraft}
                   onChange={(event) => {
                     setTeamDraft(event.target.value)
@@ -179,7 +172,7 @@ export function PlayPage() {
               <>
                 <p role="status">
                   {matchingSeat.connected ? 'That player is already connected. Use a different nickname to join.' :
-                    'This nickname has a disconnected seat. Host approval restores its team, score, and answers.'}
+                    'This nickname has a disconnected seat. Host approval restores its avatar, team, score, and answers.'}
                 </p>
                 {recovery ? <p role="status">{
                   recovery.status === 'pending' ? 'Waiting for the host to approve your return. This request expires in two minutes.' :
@@ -258,10 +251,8 @@ export function PlayPage() {
         <span className={styles.topBarLeft}>
           <span className={styles.roomCode}>{game.room.code}</span>
           <span className={styles.nickname}>
-            Playing as {nickname}
-            {game.players.find((player) => player.id === playerId)?.teamName
-              ? ` · ${game.players.find((player) => player.id === playerId)?.teamName}`
-              : ''}
+            <Avatar id={seat?.avatarId} paused={isPaused || connection !== 'connected'} /> Playing as {nickname}
+            {seat?.teamName ? ` · ${seat.teamName}` : ''}
           </span>
         </span>
         <ConnectionStatusPill status={connection} />

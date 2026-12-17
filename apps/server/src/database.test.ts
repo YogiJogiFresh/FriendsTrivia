@@ -12,7 +12,7 @@ describe('database', () => {
   it('applies migrations idempotently', () => {
     const database = openDatabase(':memory:')
     databases.push(database)
-    expect(database.pragma('user_version', { simple: true })).toBe(9)
+    expect(database.pragma('user_version', { simple: true })).toBe(10)
     expect(database
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'rooms'")
       .get()).toBeDefined()

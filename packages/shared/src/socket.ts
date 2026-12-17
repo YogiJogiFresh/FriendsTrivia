@@ -2,6 +2,7 @@ import { z } from 'zod'
 import {
   AnswerAcknowledgementSchema,
   AnswerPayloadSchema,
+  AvatarIdSchema,
   EntityIdSchema,
   EpochMillisecondsSchema,
   HostRoomSnapshotSchema,
@@ -35,6 +36,7 @@ export const ClientEventSchemas = {
       requestId: RequestIdSchema,
       roomCode: RoomCodeSchema,
       nickname: z.string().trim().min(1).max(40),
+      avatarId: AvatarIdSchema.optional(),
       teamName: z.string().trim().min(1).max(30).optional(),
     })
     .strict(),

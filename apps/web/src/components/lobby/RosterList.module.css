@@ -19,6 +19,15 @@
   opacity: 0.6;
 }
 
+.row:has([data-avatar]), .identity:has([data-avatar]) {
+  flex-wrap: wrap;
+}
+
+.identity:has([data-avatar]) .nickname {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 .identity {
   display: flex;
   align-items: center;

@@ -399,7 +399,7 @@ export function HostRoomPage() {
                 </div>
               </div>)}
             </div> : null}
-            <RosterList players={players} onKickPlayer={(playerId) => run('kick', { playerId })} />
+            <RosterList players={players} paused={isPaused} onKickPlayer={(playerId) => run('kick', { playerId })} />
           </Card>
         </div>
       </div>

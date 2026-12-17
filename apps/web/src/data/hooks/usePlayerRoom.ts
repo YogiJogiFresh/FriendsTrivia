@@ -28,7 +28,7 @@ export interface PlayerRoomResult {
   fatalError: string | null
   nickname: string | null
   playerId: string | null
-  join: (nickname: string, teamName?: string) => Promise<void>
+  join: (nickname: string, teamName?: string, avatarId?: string) => Promise<void>
   joining: boolean
   joinError: string | null
   reconnecting: boolean
@@ -361,14 +361,14 @@ export function usePlayerRoom(roomCode: string): PlayerRoomResult {
   }, [roomCode, snapshot])
 
   const join = useCallback(
-    async (nicknameInput: string, teamName?: string) => {
+    async (nicknameInput: string, teamName?: string, avatarId?: string) => {
       const attempt = lifecycle.current
       setJoining(true)
       setJoinError(null)
       try {
         const result = await emitWithAck<{ playerId: string; reconnectToken: string; snapshot: RawSnapshot }>(
           'player:join',
-          { code: roomCode, nickname: nicknameInput, teamName },
+          { code: roomCode, nickname: nicknameInput, teamName, avatarId },
         )
         if (attempt !== lifecycle.current) return
         savePlayerIdentity(roomCode, {

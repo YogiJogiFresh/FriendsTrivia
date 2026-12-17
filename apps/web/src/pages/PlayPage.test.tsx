@@ -40,6 +40,13 @@ beforeEach(() => {
 const render = () => renderToStaticMarkup(<PlayPage />)
 
 describe('player clue presentation', () => {
+  it('shows the saved avatar beside the player name without mounting the picker after joining', () => {
+    game.players = [{ id: 'alex', nickname: 'Alex', teamName: null, score: 0, connected: true, avatarId: 'F1' }]
+    const html = render()
+    expect(html).toContain('/avatars/F1.webp')
+    expect(html).not.toContain('Change avatar')
+  })
+
   it.each(['ACCEPTING_ANSWERS', 'FINAL_QUESTION', 'ANSWERS_CLOSED'] as const)(
     'omits question images but preserves question text during %s', (phase) => {
       game.room.phase = phase

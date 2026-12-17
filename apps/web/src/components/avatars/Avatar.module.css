@@ -1,0 +1,21 @@
+.avatar {
+  display: inline-block;
+  flex: none;
+  vertical-align: middle;
+  background-size: 100% 300%;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .avatar {
+    animation: face 4s steps(1, end) infinite;
+  }
+}
+
+@keyframes face {
+  0%, 26%, 49%, 76%, 100% { background-position: center top; }
+  17%, 67% { background-position: center bottom; }
+  45% { background-position: center center; }
+}

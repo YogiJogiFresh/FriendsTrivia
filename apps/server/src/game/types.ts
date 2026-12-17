@@ -68,6 +68,7 @@ export interface PlayerRecord {
   id: string
   roomId: string
   nickname: string
+  avatarId?: string | undefined
   teamName: string | null
   reconnectTokenHash: string
   connected: boolean
@@ -79,6 +80,7 @@ export interface PlayerRecord {
 export interface PlayerScore {
   playerId: string
   nickname: string
+  avatarId?: string | undefined
   teamName: string | null
   score: number
   connected: boolean

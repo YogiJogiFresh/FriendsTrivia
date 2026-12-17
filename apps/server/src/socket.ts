@@ -332,6 +332,7 @@ export function registerSocketServer(app: FastifyInstance, rooms: RoomRepository
       code?: string
       nickname?: string
       teamName?: string
+      avatarId?: string
     }, ack: Ack) => {
       handle(ack, async () => {
         enforceInterval('player:join', 1000)
@@ -341,7 +342,7 @@ export function registerSocketServer(app: FastifyInstance, rooms: RoomRepository
           throw new Error('Nickname must be 1-24 characters')
         return engine.runRoom(room.id, async () => {
           const current = (await rooms.getById(room.id))!
-          const joined = await rooms.join(current, nickname, payload.teamName)
+          const joined = await rooms.join(current, nickname, payload.teamName, payload.avatarId)
           const snapshot = await engine.publicSnapshot(current)
           engine.afterCommit(() => {
             if (!socket.connected) {

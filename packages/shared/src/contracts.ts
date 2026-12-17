@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { isAvatarId, type AvatarId } from './avatars.js'
 import { normalizeFreeTextAnswer } from './text.js'
 
 const trimmedString = (min: number, max: number) => z.string().trim().min(min).max(max)
@@ -525,10 +526,13 @@ export const GamePhaseSchema = z.enum([
 ])
 export type GamePhase = z.infer<typeof GamePhaseSchema>
 
+export const AvatarIdSchema = z.custom<AvatarId>(isAvatarId)
+
 export const PlayerPublicSnapshotSchema = z
   .object({
     id: EntityIdSchema,
     nickname: trimmedString(1, 40),
+    avatarId: AvatarIdSchema.optional(),
     score: z.number().int().safe(),
     connected: z.boolean(),
     hasSubmitted: z.boolean(),
@@ -636,6 +640,7 @@ export const LeaderboardEntrySchema = z
   .object({
     playerId: EntityIdSchema,
     nickname: trimmedString(1, 40),
+    avatarId: AvatarIdSchema.optional(),
     score: z.number().int().safe(),
     rank: z.number().int().positive(),
   })

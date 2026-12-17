@@ -80,6 +80,12 @@ phase/deadline/scoring decisions belong to the server.
 `lib\hostCommands.ts` chooses the next manual host action, preserving Final wagers
 after the ordinary board. AnswerPanel uses one guarded native form submission path.
 Active player answer/wager layouts keep actions outside their scrollable content.
+`components/avatars` uses the shared `@friends-trivia/shared/avatars` roster and
+`public/avatars` WebP strips (rest, blink, tongue). Fresh joins send an optional
+`avatarId`; RoomRepository validates it and SQLite/Cosmos retain it on the seat
+and active scores. Live views use the roster and leaderboard snapshot mappings.
+Older seats without a dog remain name-only.
+
 PlayPage keeps a line countdown outside scrolling clue content, with a deadline-derived
 player-local background tint that neutralizes during reconnect and clears on clue exit.
 Player question views omit GIFs; reveal GIFs and Display/editor GIF rendering are unchanged.

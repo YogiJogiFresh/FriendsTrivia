@@ -8,6 +8,7 @@
  */
 import type { ServerClueType } from './apiClient'
 import { resolvePriceStep } from '@friends-trivia/shared/price-slider'
+import { isAvatarId } from '@friends-trivia/shared/avatars'
 import type { AudioPlaybackSettings } from './audioPlayback'
 import type {
   Category,
@@ -65,6 +66,7 @@ export interface RawActiveClue {
 export interface RawPlayerScore {
   playerId: string
   nickname: string
+  avatarId?: string
   teamName: string | null
   score: number
   connected: boolean
@@ -266,6 +268,7 @@ export function leaderboardFromPlayers(
       return {
         playerId: player.playerId,
         nickname: player.nickname,
+        avatarId: isAvatarId(player.avatarId) ? player.avatarId : undefined,
         teamName: player.teamName,
         score: player.score,
         rank: index + 1,
@@ -288,6 +291,7 @@ export function playersFromSnapshot(snapshot: Pick<RawSnapshot, 'players' | 'sub
   return snapshot.players.map((player) => ({
     id: player.playerId,
     nickname: player.nickname,
+    avatarId: isAvatarId(player.avatarId) ? player.avatarId : undefined,
     teamName: player.teamName,
     score: player.score,
     connected: player.connected,

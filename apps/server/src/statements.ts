@@ -79,7 +79,7 @@ export const statements = {
     "sqlite": "SELECT COUNT(*) AS count FROM players WHERE room_id = ? AND kicked = 0"
   },
   'playerInsert': {
-    "sqlite": "INSERT INTO players\n           (id, room_id, nickname, team_name, reconnect_token_hash, connected)\n           VALUES (?, ?, ?, ?, ?, 1)"
+    "sqlite": "INSERT INTO players\n           (id, room_id, nickname, team_name, avatar_id, reconnect_token_hash, connected)\n           VALUES (?, ?, ?, ?, ?, ?, 1)"
   },
   'playerGet': {
     "sqlite": "SELECT * FROM players WHERE id = ?"
@@ -88,7 +88,7 @@ export const statements = {
     "sqlite": "SELECT * FROM players WHERE room_id = ? AND kicked = 0 ORDER BY joined_at"
   },
   'roomScores': {
-    "sqlite": "SELECT p.id AS playerId, p.nickname, p.team_name AS teamName, p.connected,\n                COALESCE(SUM(s.delta), 0) AS score\n         FROM players p\n         LEFT JOIN score_events s ON s.player_id = p.id\n         WHERE p.room_id = ? AND p.kicked = 0\n         GROUP BY p.id\n         ORDER BY score DESC, p.joined_at"
+    "sqlite": "SELECT p.id AS playerId, p.nickname, p.team_name AS teamName, p.avatar_id AS avatarId, p.connected,\n                COALESCE(SUM(s.delta), 0) AS score\n         FROM players p\n         LEFT JOIN score_events s ON s.player_id = p.id\n         WHERE p.room_id = ? AND p.kicked = 0\n         GROUP BY p.id\n         ORDER BY score DESC, p.joined_at"
   },
   'playerConnected': {
     "sqlite": "UPDATE players SET connected = ?, last_seen_at = CURRENT_TIMESTAMP WHERE id = ?"

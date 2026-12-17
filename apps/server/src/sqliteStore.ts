@@ -47,10 +47,12 @@ function room(row: RoomRow): RoomRecord {
 }
 interface PlayerRow {
   id: string; room_id: string; nickname: string; team_name: string | null; reconnect_token_hash: string
+  avatar_id: string | null
   connected: number; kicked: number; joined_at: string; last_seen_at: string
 }
 function player(row: PlayerRow): PlayerRecord {
   return { id: row.id, roomId: row.room_id, nickname: row.nickname, teamName: row.team_name,
+    avatarId: row.avatar_id ?? undefined,
     reconnectTokenHash: row.reconnect_token_hash, connected: Boolean(row.connected), kicked: Boolean(row.kicked),
     joinedAt: row.joined_at, lastSeenAt: row.last_seen_at }
 }
@@ -79,7 +81,9 @@ export function createSqliteStore(database: Persistence | Database.Database): Do
   const loaded = async (ref: RoomRef): Promise<LoadedRoom> => {
     const current = await requireRef(ref)
     const scores = await db.statement('roomScores').all(ref.id) as Array<Omit<PlayerScore, 'connected'> & { connected: number }>
-    return { ref, room: current, revision: current.revision, activeScores: scores.map((entry) => ({ ...entry, connected: Boolean(entry.connected) })) }
+    return { ref, room: current, revision: current.revision, activeScores: scores.map((entry) => ({
+      ...entry, avatarId: entry.avatarId ?? undefined, connected: Boolean(entry.connected),
+    })) }
   }
   const writeAward = async (roomId: string, award: ScoreAward) => {
     if (!Number.isSafeInteger(award.delta)) throw new DomainError('conflict', 'Invalid score delta')
@@ -303,7 +307,8 @@ export function createSqliteStore(database: Persistence | Database.Database): Do
               case 'none': break
               case 'join':
                 if ((await store.rooms.listPlayers(command.ref)).length >= 50) throw new DomainError('room_full', 'This room is full')
-                await db.statement('playerInsert').run(change.player.id, current.id, change.player.nickname, change.player.teamName, change.player.reconnectTokenHash)
+                await db.statement('playerInsert').run(change.player.id, current.id, change.player.nickname,
+                  change.player.teamName, change.player.avatarId ?? null, change.player.reconnectTokenHash)
                 break
               case 'connection': await db.statement('playerConnected').run(change.connected ? 1 : 0, change.playerId); break
               case 'recover': {

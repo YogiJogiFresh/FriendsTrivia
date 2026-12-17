@@ -16,6 +16,14 @@ const snapshot: RawSnapshot = {
   players: [],
 }
 
+it('keeps avatars attached to players when ranked and drops unknown or missing IDs', () => {
+  const players = ['F1', undefined, 'F9'].map((avatarId, score) => ({
+    playerId: String(score), nickname: `Dog ${score}`, avatarId, score, connected: true, teamName: null,
+  }))
+  expect(playersFromSnapshot({ players }).map(p => p.avatarId)).toEqual(['F1', undefined, undefined])
+  expect(leaderboardFromPlayers(players).map(p => p.avatarId)).toEqual([undefined, undefined, 'F1'])
+})
+
 it('distinguishes settled nonrespondents with zero gain from unavailable clue results', () => {
   const players = [{ playerId: 'alex', nickname: 'Alex', teamName: null, score: 100, connected: true }]
   expect(leaderboardFromPlayers(players, new Map())[0]?.delta).toBe(0)

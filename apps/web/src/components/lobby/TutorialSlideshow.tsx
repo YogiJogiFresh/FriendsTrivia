@@ -7,7 +7,7 @@ const SLIDES = [
     eyebrow: 'Step 1',
     title: 'Join the room',
     description:
-      'Scan the QR code or open the room link on your phone. Enter a nickname and choose a team when teams are enabled.',
+      'Scan the QR code or open the room link. Enter a nickname, pick a dog and choose a team if prompted. Tap Join.',
     callout: 'No app or account required',
   },
   {

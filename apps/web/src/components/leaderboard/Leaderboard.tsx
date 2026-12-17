@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import type { LeaderboardEntry } from '../../data/types'
+import { Avatar } from '../avatars/Avatar'
 import styles from './Leaderboard.module.css'
 
 export interface LeaderboardProps {
@@ -45,7 +46,7 @@ export function Leaderboard({ entries, highlightPlayerId, individual = false }: 
                     .filter(Boolean)
                     .join(' ')}
                 >
-                  <span className={styles.nickname}>{entry.nickname}</span>
+                  <span className={styles.nickname}><Avatar id={entry.avatarId} /> {entry.nickname}</span>
                   {typeof entry.delta === 'number' ? (
                     <span
                       className={[styles.delta, entry.delta === 0 ? styles.deltaZero : '']
@@ -78,7 +79,7 @@ export function Leaderboard({ entries, highlightPlayerId, individual = false }: 
           <span className={styles.rank} aria-hidden="true">
             {entry.rank}
           </span>
-          <span className={styles.nickname}>{entry.nickname}</span>
+          <span className={styles.nickname}><Avatar id={entry.avatarId} /> {entry.nickname}</span>
           <span className={styles.score}>{entry.score.toLocaleString()}</span>
           {typeof entry.delta === 'number' ? (
             <span className={[styles.delta, entry.delta === 0 ? styles.deltaZero : ''].filter(Boolean).join(' ')}>
@@ -131,6 +132,7 @@ export function Podium({ entries }: PodiumProps) {
           <span className={styles.medal} aria-hidden="true">
             {index + 1}
           </span>
+          <Avatar id={entry.avatarId} size="3rem" />
           <span className={styles.podiumNickname}>{entry.nickname}</span>
           <span className={styles.podiumScore}>{entry.score.toLocaleString()} pts</span>
         </div>

@@ -130,6 +130,10 @@
 .stage[data-compact='true'] .bubble {
   padding: 1px var(--space-1);
   animation: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25em;
 }
 
 .stage[data-compact='true'] .status {

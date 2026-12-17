@@ -349,7 +349,8 @@ export class CosmosRooms implements RoomStore {
         await this.locator(`player:${player.id}`, ref)
         writes.push({ type: 'create', doc: document(ref.code, roomItemId(ref, `player:${player.id}`), 'player', { generation: ref.generation, player }) },
           { type: 'create', doc: document(ref.code, nicknameId, 'nickname', { generation: ref.generation, playerId: player.id }) })
-        next.activeScores.push({ playerId: player.id, nickname: player.nickname, teamName: player.teamName, score: 0, connected: player.connected })
+        next.activeScores.push({ playerId: player.id, nickname: player.nickname, teamName: player.teamName,
+          avatarId: player.avatarId, score: 0, connected: player.connected })
         break
       }
       case 'connection':

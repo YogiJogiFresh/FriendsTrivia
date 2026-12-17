@@ -10,6 +10,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./avatars": {
+      "types": "./dist/avatars.d.ts",
+      "import": "./dist/avatars.js"
+    },
     "./price-slider": {
       "types": "./dist/price-slider.d.ts",
       "import": "./dist/price-slider.js"

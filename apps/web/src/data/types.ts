@@ -109,6 +109,7 @@ export interface Category {
 export interface Player {
   id: string
   nickname: string
+  avatarId?: string
   teamName: string | null
   score: number
   connected: boolean
@@ -119,6 +120,7 @@ export interface Player {
 export interface LeaderboardEntry {
   playerId: string
   nickname: string
+  avatarId?: string
   teamName: string | null
   score: number
   rank: number
