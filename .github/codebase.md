@@ -89,7 +89,7 @@ Older seats without a dog remain name-only.
 `components/avatars/VictoryDog.tsx` uses `public/avatars/victory/<id>.webp`
 instead of the portrait strip. Each lossless sheet has three columns (Hop, Flip,
 Wiggle) of 51 square 80px frames, ending seated. PlayPage loops Wiggle only
-for the joined player's own lobby seat, with a local pause control. DisplayPage
+for the joined player's own lobby seat. DisplayPage
 uses `lib/clueGains.ts` for positive clue leaders and final individual/team
 winners above the podium. `lib/victoryMotion.ts` picks a repeatable motion per
 result and player ID, independent of roster order. Display runs two cycles.

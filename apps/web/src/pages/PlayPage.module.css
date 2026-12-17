@@ -93,10 +93,6 @@
   gap: var(--space-4);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .centeredState .wiggleControl { display: none; }
-}
-
 .centeredState {
   flex: 1 1 auto;
   display: flex;

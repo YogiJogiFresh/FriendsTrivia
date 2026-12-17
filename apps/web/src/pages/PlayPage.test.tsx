@@ -39,6 +39,16 @@ beforeEach(() => {
 
 const render = () => renderToStaticMarkup(<PlayPage />)
 
+it('opts out of browser suggestions on the join form and nickname field', () => {
+  room.needsNickname = true
+  const html = render()
+  expect(html).toMatch(/<form\b[^>]*autocomplete="off"/i)
+  const nickname = html.match(/<input\b[^>]*placeholder="e\.g\. Jamie"[^>]*>/)?.[0]
+  expect(nickname).toMatch(/autocomplete="off"/i)
+  expect(nickname).toMatch(/autocorrect="off"/i)
+  expect(nickname).toMatch(/spellcheck="false"/i)
+})
+
 describe('joined lobby', () => {
   it('loops only the local dog until the game starts', () => {
     game.room.phase = 'LOBBY'
@@ -50,15 +60,17 @@ describe('joined lobby', () => {
     expect(html).not.toContain('/avatars/victory/A1.webp')
     expect(html).toContain('data-motion="wiggle"')
     expect(html).toContain('animation-iteration-count:infinite')
-    expect(html).toContain('Pause wiggle')
+    expect(html).not.toMatch(/(Pause|Resume) wiggle/)
+    game.connection = 'reconnecting'
+    expect(render()).toMatch(/data-motion="wiggle"[^>]*animation-play-state:paused/)
     game.room.phase = 'BOARD'
-    expect(render()).not.toMatch(/victory\/|Pause wiggle/)
+    expect(render()).not.toContain('/avatars/victory/')
   })
 
-  it('omits the dog and its control for a legacy seat', () => {
+  it('omits the dog for a legacy seat', () => {
     game.room.phase = 'LOBBY'
     game.players = [{ id: 'alex', nickname: 'Alex', teamName: null, score: 0, connected: true }]
-    expect(render()).not.toMatch(/victory\/|Pause wiggle/)
+    expect(render()).not.toContain('/avatars/victory/')
   })
 })
 

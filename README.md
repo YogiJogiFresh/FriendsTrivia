@@ -84,7 +84,6 @@ During Final wagers, Shared Display shows the top five individual players and th
 even in team games. Other leaderboards retain their normal team presentation.
 
 After joining, players see their own dog doing **Happy Wiggle** until the game starts.
-**Pause wiggle** and **Resume wiggle** affect only that player's lobby animation.
 
 On Shared Display, everyone tied for the largest positive clue gain celebrates on
 the clue leaderboard. **Finish game** celebrates all top scorers or every member
