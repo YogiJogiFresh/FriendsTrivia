@@ -118,6 +118,7 @@
 
 .stage[data-compact='true'] .slot {
   position: static;
+  container-type: size;
   display: grid;
   place-items: center;
   width: auto;
@@ -134,6 +135,16 @@
   align-items: center;
   justify-content: center;
   gap: 0.25em;
+}
+
+@container (max-height: 30px) {
+  .stage[data-compact='true'] .bubble {
+    padding: 0 2px;
+    border-radius: 4px;
+    font-family: Consolas, monospace;
+    line-height: 1.05;
+    gap: 0.15em;
+  }
 }
 
 .stage[data-compact='true'] .status {
