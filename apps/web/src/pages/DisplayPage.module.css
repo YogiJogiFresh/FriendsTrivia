@@ -66,6 +66,41 @@
   margin-inline: auto;
 }
 
+.clueGains {
+  width: min(100%, var(--display-max-width));
+}
+
+.clueGains h2 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-size-md);
+  color: var(--color-text-muted);
+}
+
+.clueGains ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3) var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.clueGains li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: clamp(1.125rem, 2vw, 2rem);
+  font-weight: var(--font-weight-bold);
+}
+
+.clueGains strong {
+  color: var(--color-amber);
+  white-space: nowrap;
+}
+
 .wagerLeaderboard {
   width: min(100%, 48rem);
   display: flex;

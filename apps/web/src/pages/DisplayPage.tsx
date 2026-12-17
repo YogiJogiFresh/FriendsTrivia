@@ -8,6 +8,7 @@ import { createAudioPlayback, playbackSettings, playbackFailureMessages } from '
 import type { PlaybackState } from '../lib/audioPlayback'
 import { diagnosticsEnabled, mediaIdentity, traceEvent } from '../lib/diagnostics'
 import { completeLinkPlaylist } from '../lib/linkClues'
+import { mostGained } from '../lib/clueGains'
 import {
   Button,
   Badge,
@@ -21,6 +22,7 @@ import {
   TutorialSlideshow,
 } from '../components'
 import { QuestionGif } from '../components/common/QuestionGif'
+import { Avatar } from '../components/avatars/Avatar'
 import { DisplayLobbyRoster } from '../components/lobby/DisplayLobbyRoster'
 import { DisplayAnswerBubbles } from '../components/answers/DisplayAnswerBubbles'
 import { PriceGuessDistribution } from '../components/answers/PriceGuessDistribution'
@@ -370,6 +372,7 @@ export function DisplayPage() {
   }
 
   const isPaused = game.room.phase === 'PAUSED'
+  const gainLeaders = gamePhase === 'LEADERBOARD' ? mostGained(game.leaderboard) : undefined
   const isQuestion = Boolean(currentClue) && (questionPhase ||
     (isPaused && questionContext.scope === questionScope && questionContext.active))
   const fittedView = gamePhase === 'BOARD' || isQuestion || (gamePhase === 'REVEAL' && Boolean(currentClue))
@@ -600,6 +603,20 @@ export function DisplayPage() {
 
       {game.room.phase === 'LEADERBOARD' ? (
         <div className={styles.main}>
+          {gainLeaders?.length ? (
+            <section className={styles.clueGains} aria-labelledby="clue-gains-title">
+              <h2 id="clue-gains-title">Most gained this clue</h2>
+              <ul>
+                {gainLeaders.map(entry => (
+                  <li key={entry.playerId}>
+                    <Avatar id={entry.avatarId} size="2em" />
+                    <span>{entry.nickname}</span>
+                    <strong>+{entry.delta!.toLocaleString()} {entry.delta === 1 ? 'point' : 'points'}</strong>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ) : null}
           <RoundResults entries={game.leaderboard} breakdown={game.answerBreakdown} choicePresentation="bars" />
         </div>
       ) : null}
