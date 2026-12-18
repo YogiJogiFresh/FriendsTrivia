@@ -452,6 +452,8 @@ describe('Cosmos adapter — OFFLINE SDK-seam tests, NOT live Cosmos conformance
         specialAssignments: { [game.clueId]: 'forced_player' } }, 'active', game.room.stateVersion)
       game.room = await game.engine.selectClue(game.room, game.clueId)
       if (mode === 'forced') {
+        expect(game.room.state.phase).toBe('CLUE_READY')
+        game.room = await game.engine.openAnswers(game.room)
         game.room = await game.engine.submitSpecialVote(game.room, players[0]!.id, players[1]!.id)
         game.room = await game.engine.resolveSpecialVote(game.room)
         await game.engine.submitAnswer(game.room, players[1]!.id, 'wrong')

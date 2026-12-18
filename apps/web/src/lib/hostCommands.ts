@@ -25,7 +25,7 @@ export function commandObserved(snapshot: { roomGeneration?: string; stateVersio
 
 export const commandLabels: Record<string, string> = {
   start: 'Starting game', selectClue: 'Starting clue', startFinal: 'Opening final wagers',
-  startFinalQuestion: 'Starting Final Question', openAnswers: 'Opening answers',
+  startFinalQuestion: 'Starting Final Question', openAnswers: 'Starting special clue',
   resolveSpecialVote: 'Starting selected question', closeAnswers: 'Closing answers', reveal: 'Revealing answer',
   leaderboard: 'Showing leaderboard', board: 'Returning to board', goBack: 'Returning clue to board',
   resetClue: 'Resetting clue', skip: 'Skipping clue', replay: 'Replaying audio', pause: 'Pausing game',

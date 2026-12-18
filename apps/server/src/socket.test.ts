@@ -102,6 +102,30 @@ async function disconnected(game: Awaited<ReturnType<typeof fixture>>, playerId:
 }
 
 describe('socket persistence acknowledgements', () => {
+  it('holds a special for late joins until the host opens the question', async () => {
+    const game = await fixture()
+    const code = game.room.code
+    await game.rooms.join(game.room, 'Alex')
+    let room = await game.engine.startGame(game.room)
+    room = await game.rooms.saveState(room.id, { ...room.state,
+      specialAssignments: { [game.clueId]: 'speed_round' } }, room.status, room.stateVersion)
+    room = await game.engine.selectClue(room, game.clueId)
+    const player = await game.client()
+    const joined = await emit<Joined>(player, 'player:join', { code, nickname: 'Sam' })
+    expect(joined.data?.snapshot).toMatchObject({ phase: 'CLUE_READY', activeClue: { timerSeconds: 15 } })
+    expect(joined.data?.snapshot.activeClue?.price).toBeUndefined()
+    const start = { command: 'openAnswers', expectedStateVersion: joined.data!.snapshot.stateVersion }
+    expect((await emit(player, 'host:command', start)).ok).toBe(false)
+    const host = await game.client()
+    await emit(host, 'host:connect', { code, hostToken: game.hostToken })
+    const updates = vi.fn()
+    player.on('room:snapshot', updates)
+    expect((await emit(host, 'host:command', start)).data?.phase).toBe('ACCEPTING_ANSWERS')
+    await vi.waitFor(() => expect(updates).toHaveBeenCalledWith(expect.objectContaining({
+      activeClue: expect.objectContaining({ prompt: 'Price?', price: expect.any(Object) }),
+    })))
+  })
+
   it('rejects invalid avatars before allocating a seat and allows shared picks', async () => {
     const game = await fixture()
     const code = game.room.code

@@ -4,6 +4,7 @@ import { useRoomWatch } from '../data/hooks'
 import { useCountdown } from '../data/hooks/useCountdown'
 import { getSocket } from '../lib/socketClient'
 import { SPECIAL_DETAILS } from '../data/types'
+import { SpecialIntro } from '../components/answers/SpecialIntro'
 import { createAudioPlayback, playbackSettings, playbackFailureMessages } from '../lib/audioPlayback'
 import type { PlaybackState } from '../lib/audioPlayback'
 import { diagnosticsEnabled, mediaIdentity, traceEvent } from '../lib/diagnostics'
@@ -131,7 +132,7 @@ export function DisplayPage() {
   const currentRevealMediaUrl = currentClue?.revealMediaUrl
   const gamePhase = game?.room.phase
   const questionScope = JSON.stringify([roomCode, game?.room.generation, currentClueId, game?.room.attempt])
-  const questionPhase = gamePhase === 'CLUE_READY' || gamePhase === 'ACCEPTING_ANSWERS' ||
+  const questionPhase = (gamePhase === 'CLUE_READY' && !currentClue?.special) || gamePhase === 'ACCEPTING_ANSWERS' ||
     gamePhase === 'FINAL_QUESTION' || gamePhase === 'ANSWERS_CLOSED'
   const [questionContext, setQuestionContext] = useState({ scope: questionScope, active: questionPhase })
   if (gamePhase && gamePhase !== 'PAUSED' &&
@@ -267,7 +268,7 @@ export function DisplayPage() {
       playbackRef.current?.player.pause()
       return
     }
-    if (gamePhase === 'CLUE_READY' && activeMediaUrl) {
+    if (gamePhase === 'CLUE_READY' && questionPhase && activeMediaUrl) {
       getPlayback()
       return
     }
@@ -289,7 +290,7 @@ export function DisplayPage() {
     audio?.pause()
     audio?.removeAttribute('src')
     audio?.load()
-  }, [getPlayback, gamePhase, activeMediaUrl, isLinkAudio, revealMediaActive])
+  }, [getPlayback, gamePhase, questionPhase, activeMediaUrl, isLinkAudio, revealMediaActive])
 
   useEffect(() => {
     const audio = audioRef.current
@@ -409,7 +410,7 @@ export function DisplayPage() {
   const fittedView = gamePhase === 'BOARD' || isQuestion || (gamePhase === 'REVEAL' && Boolean(currentClue))
 
   return (
-    <div className={[styles.shell, fittedView || gamePhase === 'LOBBY' || gamePhase === 'FINAL_WAGER' ? styles.fittedShell : ''].join(' ')}>
+    <div className={[styles.shell, fittedView || gamePhase === 'CLUE_READY' || gamePhase === 'LOBBY' || gamePhase === 'FINAL_WAGER' ? styles.fittedShell : ''].join(' ')}>
       <audio ref={audioRef} preload="auto" aria-label="Trivia music clip" />
       <header className={styles.topBar}>
         <span className={styles.brand}>FriendsTrivia</span>
@@ -515,6 +516,12 @@ export function DisplayPage() {
             <Leaderboard entries={game.leaderboard.slice(0, 5)} individual />
           </section>
         </FittedClue>
+      ) : null}
+
+      {gamePhase === 'CLUE_READY' && currentClue?.special ? (
+        <div className={styles.main}>
+          <SpecialIntro clue={currentClue} />
+        </div>
       ) : null}
 
       {game.room.phase === 'SPECIAL_VOTE' ? (

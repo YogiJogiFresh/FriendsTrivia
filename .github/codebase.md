@@ -137,6 +137,10 @@ snapshots, web answer/display components, and relevant tests.
 `apps\server\src\domain.ts` and `domainStore.ts` separate domain behavior from local
 and cloud persistence. `repositories\rooms.ts` is a key room-mutation boundary;
 `game\engine.ts` owns phase changes, timers, answer handling, and settlement.
+Assigned specials wait in `CLUE_READY` on selection or reset. Public snapshots
+withhold question content and media while Display and Play show `SpecialIntro`.
+The host's `openAnswers` starts the clock or enters `SPECIAL_VOTE` for Forced
+Player; resolving that vote opens the question directly.
 Local `persistence.ts` supports SQL transaction orchestration, while application
 code also has storage-independent domain adapters.
 

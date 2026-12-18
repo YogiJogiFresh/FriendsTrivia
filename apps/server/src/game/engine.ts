@@ -111,7 +111,7 @@ export class GameEngine extends EventEmitter {
     const accepting = room.state.phase === 'ACCEPTING_ANSWERS' || room.state.phase === 'FINAL_QUESTION'
     const contentPhase = room.state.phase === 'PAUSED' ? room.state.previousPhase : room.state.phase
     const showStatus = Boolean(room.state.activeClueId &&
-      ['CLUE_READY', 'ACCEPTING_ANSWERS', 'FINAL_QUESTION', 'ANSWERS_CLOSED'].includes(contentPhase ?? '') &&
+      ['ACCEPTING_ANSWERS', 'FINAL_QUESTION', 'ANSWERS_CLOSED'].includes(contentPhase ?? '') &&
       (this.activeSpecial(room) !== 'forced_player' || room.state.forcedPlayerId))
     const players = await this.rooms.scores(room.id)
     const submissions = room.state.activeClueId && (includeHost || showStatus) ? await this.submissions(room) : []
@@ -147,7 +147,10 @@ export class GameEngine extends EventEmitter {
         ? undefined
         : clue
       const revealed = ['REVEAL', 'LEADERBOARD', 'FINISHED'].includes(room.state.phase)
-      const votingHidden = this.activeSpecial(room) === 'forced_player' && !room.state.forcedPlayerId
+      const contentPhase = room.state.phase === 'PAUSED' ? room.state.previousPhase : room.state.phase
+      const special = this.activeSpecial(room)
+      const introducing = contentPhase === 'CLUE_READY' && special
+      const questionHidden = introducing || (special === 'forced_player' && !room.state.forcedPlayerId)
       const clueConfig = clue
         ? (clue.config)
         : undefined
@@ -156,7 +159,6 @@ export class GameEngine extends EventEmitter {
         ? typeof clueConfig?.revealNotes === 'string' && clueConfig.revealNotes.length <= 2000
           ? clueConfig.revealNotes.trim() || undefined : undefined
         : link?.revealNotes
-      const contentPhase = room.state.phase === 'PAUSED' ? room.state.previousPhase : room.state.phase
       const hintVisible = !link || ['REVEAL', 'LEADERBOARD', 'FINISHED'].includes(contentPhase ?? '') ||
         (room.state.phase === 'PAUSED'
           ? room.state.linkHintRemainingMs === 0
@@ -185,36 +187,35 @@ export class GameEngine extends EventEmitter {
             categoryId: visibleClue.categoryId,
             type: visibleClue.type,
             boardValue: visibleClue.boardValue,
-            prompt: votingHidden
+            prompt: introducing ? 'Get ready for a special clue.' : questionHidden
               ? 'Vote for the player who must answer this clue.'
               : hintVisible ? visibleClue.prompt : 'Listen to the four songs. Both the song titles and artist names can help you find the connection. A hint will appear later.',
             timerSeconds: this.effectiveTimerSeconds(room, visibleClue),
-            special: link || visibleClue.finalQuestion ? undefined : room.state.specialAssignments?.[visibleClue.id],
-            link: link && !votingHidden ? {
+            special: link || visibleClue.finalQuestion ? undefined : special,
+            link: link && !questionHidden ? {
               mediaUrls: link.mediaAssetIds.map((id) => id ? mediaUrl(id) : null),
               hintVisible,
             } : undefined,
-            mediaUrl: !link && !votingHidden && visibleClue.mediaAssetId
+            mediaUrl: !link && !questionHidden && visibleClue.mediaAssetId
               ? `/api/media/${visibleClue.mediaAssetId}/stream${this.scopeMediaToRoom ? `?roomCode=${encodeURIComponent(room.code)}` : ''}`
               : undefined,
-            revealMediaUrl: !votingHidden && visibleClue.revealMediaAssetId
+            revealMediaUrl: !questionHidden && visibleClue.revealMediaAssetId
               ? `/api/media/${visibleClue.revealMediaAssetId}/stream${this.scopeMediaToRoom ? `?roomCode=${encodeURIComponent(room.code)}` : ''}`
               : undefined,
-            mediaPlayback: !votingHidden ? clueConfig?.mediaPlayback : undefined,
-            revealMediaPlayback: !votingHidden ? clueConfig?.revealMediaPlayback : undefined,
-            questionGif: !votingHidden && hintVisible &&
-              ['CLUE_READY', 'ACCEPTING_ANSWERS', 'FINAL_QUESTION', 'ANSWERS_CLOSED'].includes(
-                room.state.phase === 'PAUSED' ? room.state.previousPhase ?? '' : room.state.phase) &&
+            mediaPlayback: !questionHidden ? clueConfig?.mediaPlayback : undefined,
+            revealMediaPlayback: !questionHidden ? clueConfig?.revealMediaPlayback : undefined,
+            questionGif: !questionHidden && hintVisible &&
+              ['CLUE_READY', 'ACCEPTING_ANSWERS', 'FINAL_QUESTION', 'ANSWERS_CLOSED'].includes(contentPhase ?? '') &&
               isRevealGif(clueConfig?.questionGif) && clueConfig.questionGif.provider === 'url'
               ? clueConfig.questionGif : undefined,
             revealGif: revealed && isRevealGif(clueConfig?.revealGif)
               ? clueConfig.revealGif
               : undefined,
             revealNotes: revealed ? revealNotes : undefined,
-            choices: !votingHidden && visibleClue.type === 'music_multiple_choice'
+            choices: !questionHidden && visibleClue.type === 'music_multiple_choice'
               ? this.safeChoices(clueConfig ?? {})
               : undefined,
-            price: !votingHidden && visibleClue.type === 'price_slider'
+            price: !questionHidden && visibleClue.type === 'price_slider'
               ? this.safePriceConfig(clueConfig ?? {})
               : undefined,
             answer: revealed ? this.revealedAnswer(visibleClue, clueConfig ?? {}) : undefined,
@@ -281,6 +282,8 @@ export class GameEngine extends EventEmitter {
         throw new Error('Use the Final Question control for that clue')
       const readyRoom = (await this.transition(room, 'CLUE_READY', {
         activeClueId: clueId,
+        startedAt: undefined,
+        deadline: undefined,
         attempt: (room.state.attempt ?? 0) + 1,
         specialVotes: {},
         forcedPlayerId: undefined,
@@ -288,10 +291,7 @@ export class GameEngine extends EventEmitter {
           ? Object.fromEntries(Object.entries(room.state.specialAssignments ?? {}).filter(([id]) => id !== clueId))
           : room.state.specialAssignments,
       }, 'active'))
-      if (this.activeSpecial(readyRoom) === 'forced_player') {
-        return (await this.transition(readyRoom, 'SPECIAL_VOTE', {}, 'active'))
-      }
-      return (await this.openAnswers(readyRoom))
+      return this.activeSpecial(readyRoom) ? readyRoom : this.openAnswers(readyRoom)
 
     })
   }
@@ -441,6 +441,12 @@ export class GameEngine extends EventEmitter {
   async openAnswers(room: RoomRecord): Promise<RoomRecord> {
     return this.mutate(room, async (room) => {
 
+      if (room.state.phase !== 'CLUE_READY' && room.state.phase !== 'SPECIAL_VOTE')
+        throw new Error('The clue is not ready to start')
+      if (room.state.phase === 'CLUE_READY' && this.activeSpecial(room) === 'forced_player') {
+        const voting = await this.transition(room, 'SPECIAL_VOTE', {}, 'active')
+        return (await this.rooms.listPlayers(room.id)).length === 1 ? this.resolveSpecialVote(voting) : voting
+      }
       const clue = room.state.activeClueId ? (await this.getClue(room.state.activeClueId)) : undefined
       if (!clue)
         throw new Error('No clue is selected')
@@ -583,11 +589,11 @@ export class GameEngine extends EventEmitter {
       this.clearTimer(room.id)
       await this.clearClueAttempts(room, false)
       const timerSeconds = this.effectiveTimerSeconds(room, clue)
-      const forcedPlayer = this.activeSpecial(room) === 'forced_player'
+      const special = this.activeSpecial(room)
       const phase = room.state.finalRound
         ? 'FINAL_QUESTION'
-        : forcedPlayer
-          ? 'SPECIAL_VOTE'
+        : special
+          ? 'CLUE_READY'
           : 'ACCEPTING_ANSWERS'
       const openedAtMs = Date.now()
       const updated = (await this.rooms.saveState(room.id, {
@@ -595,18 +601,18 @@ export class GameEngine extends EventEmitter {
         phase,
         attempt: (room.state.attempt ?? 0) + 1,
         window: (room.state.window ?? 0) + 1,
-        deadline: forcedPlayer
+        deadline: special
           ? undefined
           : new Date(openedAtMs + timerSeconds * 1000).toISOString(),
-        startedAt: forcedPlayer ? undefined : new Date(openedAtMs).toISOString(),
-        specialVotes: forcedPlayer ? {} : room.state.specialVotes,
-        forcedPlayerId: forcedPlayer ? undefined : room.state.forcedPlayerId,
+        startedAt: special ? undefined : new Date(openedAtMs).toISOString(),
+        specialVotes: {},
+        forcedPlayerId: undefined,
         revealedAt: undefined,
         previousPhase: undefined,
         remainingMs: undefined,
         ...this.startHint(clue, openedAtMs),
       }, 'active', room.stateVersion))
-      if (!forcedPlayer)
+      if (!special)
         this.scheduleClose(updated, timerSeconds * 1000)
       this.scheduleHint(updated)
       this.emitUpdate(room.id)

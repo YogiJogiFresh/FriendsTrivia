@@ -179,6 +179,7 @@ describe('price overbid rules', () => {
       room = await game.rooms.saveState(room.id, { ...room.state,
         specialAssignments: { [game.clueIds[1]!]: special } }, room.status, room.stateVersion)
       room = await game.engine.selectClue(room, game.clueIds[1]!)
+      room = await game.engine.openAnswers(room)
       await game.engine.submitAnswer(room, game.playerOne.id, 101)
       room = await game.engine.closeAnswers(room)
       room = await game.engine.reveal(room)
@@ -461,6 +462,7 @@ describe('game engine', () => {
         specialAssignments: { [game.clueIds[0]!]: 'double_or_nothing' },
       }, room.status, room.stateVersion)
       room = await game.engine.selectClue(room, game.clueIds[0]!)
+      room = await game.engine.openAnswers(room)
       await game.engine.submitAnswer(room, game.playerOne.id, 'Wrong')
       room = await game.engine.closeAnswers(room)
       expect((await game.engine.publicSnapshot(room)).answeredPlayerIds).toEqual([game.playerOne.id])
@@ -536,9 +538,23 @@ describe('game engine', () => {
       specialAssignments: { [game.clueIds[0] ?? '']: 'double_points' },
     }, room.status, room.stateVersion))
     room = (await game.engine.selectClue(room, game.clueIds[0] ?? ''))
-    expect((await game.engine.publicSnapshot(room)).activeClue).toMatchObject({
-      special: 'double_points',
-    })
+    expect(room.state.phase).toBe('CLUE_READY')
+    await expect(game.engine.submitAnswer(room, game.playerOne.id, 'Wrong')).rejects.toThrow('not open')
+    room = await game.engine.pause(room)
+    const paused = await game.engine.publicSnapshot(room)
+    room = await game.engine.resume(room)
+    for (const snapshot of [paused, await game.engine.publicSnapshot(room)]) {
+      expect(JSON.parse(JSON.stringify(snapshot.activeClue))).toEqual({
+        id: game.clueIds[0], categoryId: expect.any(String), type: 'music_free_text',
+        special: 'double_points', prompt: 'Get ready for a special clue.', boardValue: 200, timerSeconds: 30,
+      })
+      expect(snapshot.answeredPlayerIds).toBeUndefined()
+      expect(snapshot.answerProgress).toBeUndefined()
+      expect(snapshot.deadline).toBeUndefined()
+    }
+    room = await game.engine.openAnswers(room)
+    await expect(game.engine.openAnswers(room)).rejects.toThrow('not ready')
+    expect((await game.engine.publicSnapshot(room)).activeClue?.questionGif).toBeDefined()
     await game.engine.submitAnswer(room, game.playerOne.id, 'Dancing Queen')
     await game.engine.submitAnswer(room, game.playerTwo.id, 'Wrong')
     room = (await game.engine.closeAnswers(room))
@@ -555,6 +571,8 @@ describe('game engine', () => {
       specialAssignments: { [game.clueIds[1] ?? '']: 'double_or_nothing' },
     }, room.status, room.stateVersion))
     room = (await game.engine.selectClue(room, game.clueIds[1] ?? ''))
+    expect((await game.engine.publicSnapshot(room)).activeClue?.price).toBeUndefined()
+    room = await game.engine.openAnswers(room)
     await game.engine.submitAnswer(room, game.playerOne.id, 90)
     room = (await game.engine.closeAnswers(room))
     expect((await game.rooms.scores(room.id))).toEqual(expect.arrayContaining([
@@ -576,11 +594,19 @@ describe('game engine', () => {
     }, room.status, room.stateVersion))
     room = (await game.engine.selectClue(room, game.clueIds[0] ?? ''))
     expect((await game.engine.publicSnapshot(room)).activeClue?.timerSeconds).toBe(15)
+    expect(room.state.startedAt).toBeUndefined()
+    room = await game.engine.openAnswers(room)
     expect(Date.parse(room.state.deadline ?? '') - Date.parse(room.state.startedAt ?? '')).toBe(15000)
     room = (await game.engine.resetClue(room))
+    expect(room.state.phase).toBe('CLUE_READY')
+    expect(room.state.deadline).toBeUndefined()
+    room = await game.engine.openAnswers(room)
     expect(Date.parse(room.state.deadline ?? '') - Date.parse(room.state.startedAt ?? '')).toBe(15000)
     room = (await game.engine.goBack(room))
     expect(room.state.specialAssignments?.[game.clueIds[0] ?? '']).toBe('speed_round')
+    room = await game.engine.selectClue(room, game.clueIds[0]!)
+    expect(room.state.phase).toBe('CLUE_READY')
+    expect((await game.engine.skipClue(room)).state.usedClueIds).toContain(game.clueIds[0])
   })
   it('keeps assigned specials attached while reversing special scores on Go Back', async () => {
     const game = (await createGame())
@@ -590,12 +616,34 @@ describe('game engine', () => {
       specialAssignments: { [game.clueIds[0] ?? '']: 'double_or_nothing' },
     }, room.status, room.stateVersion))
     room = (await game.engine.selectClue(room, game.clueIds[0] ?? ''))
+    room = await game.engine.openAnswers(room)
     await game.engine.submitAnswer(room, game.playerOne.id, 'Wrong')
     room = (await game.engine.closeAnswers(room))
     expect((await game.rooms.scores(room.id)).every(({ score }) => score === -200)).toBe(true)
     room = (await game.engine.goBack(room))
     expect((await game.rooms.scores(room.id)).every(({ score }) => score === 0)).toBe(true)
     expect(room.state.specialAssignments?.[game.clueIds[0] ?? '']).toBe('double_or_nothing')
+  })
+  it('recovers a reset vote without starting the question or restoring old votes', async () => {
+    const game = await createGame()
+    let room = await game.engine.startGame(game.room)
+    room = await game.rooms.saveState(room.id, { ...room.state,
+      specialAssignments: { [game.clueIds[0]!]: 'forced_player' } }, room.status, room.stateVersion)
+    room = await game.engine.selectClue(room, game.clueIds[0]!)
+    room = await game.engine.openAnswers(room)
+    room = await game.engine.submitSpecialVote(room, game.playerOne.id, game.playerTwo.id)
+    room = await game.engine.resetClue(room)
+    game.engine.dispose()
+    const recovered = new GameEngine(game.database, game.rooms, 'http://127.0.0.1:3000')
+    try {
+      expect(await recovered.recoverInterruptedGames()).toBe(1)
+      room = (await game.rooms.getById(room.id))!
+      expect((await recovered.publicSnapshot(room)).activeClue?.mediaUrl).toBeUndefined()
+      room = await recovered.resume(room)
+      expect(room.state).toMatchObject({ phase: 'CLUE_READY', specialVotes: {} })
+      expect(room.state.deadline).toBeUndefined()
+      expect((await recovered.openAnswers(room)).state.phase).toBe('SPECIAL_VOTE')
+    } finally { recovered.dispose() }
   })
   it('collects Forced Player votes and restricts answering to the selected player', async () => {
     const game = (await createGame())
@@ -605,7 +653,11 @@ describe('game engine', () => {
       specialAssignments: { [game.clueIds[0] ?? '']: 'forced_player' },
     }, room.status, room.stateVersion))
     room = (await game.engine.selectClue(room, game.clueIds[0] ?? ''))
+    expect(room.state.phase).toBe('CLUE_READY')
+    await expect(game.engine.submitSpecialVote(room, game.playerOne.id, game.playerTwo.id)).rejects.toThrow()
+    room = await game.engine.openAnswers(room)
     expect(room.state.phase).toBe('SPECIAL_VOTE')
+    await expect(game.engine.openAnswers(room)).rejects.toThrow('Complete Forced Player voting')
     expect((await game.engine.publicSnapshot(room)).activeClue?.prompt).toBe('Vote for the player who must answer this clue.')
     expect((await game.engine.publicSnapshot(room)).activeClue?.questionGif).toBeUndefined()
     await expect(game.engine.submitSpecialVote(room, game.playerOne.id, game.playerOne.id)).rejects.toThrow('cannot vote for yourself')
@@ -628,6 +680,7 @@ describe('game engine', () => {
       specialAssignments: { [game.clueIds[0] ?? '']: 'forced_player' },
     }, room.status, room.stateVersion))
     room = (await game.engine.selectClue(room, game.clueIds[0] ?? ''))
+    room = await game.engine.openAnswers(room)
     room = (await game.engine.submitSpecialVote(room, game.playerOne.id, game.playerTwo.id))
     room = (await game.engine.submitSpecialVote(room, game.playerTwo.id, game.playerOne.id))
     expect(room.state.phase).toBe('ACCEPTING_ANSWERS')
@@ -641,6 +694,7 @@ describe('game engine', () => {
       specialAssignments: { [game.clueIds[0] ?? '']: 'forced_player' },
     }, room.status, room.stateVersion))
     room = (await game.engine.selectClue(room, game.clueIds[0] ?? ''))
+    room = await game.engine.openAnswers(room)
     expect((await game.engine.publicSnapshot(room)).activeClue).toMatchObject({
       prompt: 'Vote for the player who must answer this clue.',
       mediaUrl: undefined,
@@ -665,11 +719,16 @@ describe('game engine', () => {
       specialAssignments: { [game.clueIds[0] ?? '']: 'forced_player' },
     }, room.status, room.stateVersion))
     room = (await game.engine.selectClue(room, game.clueIds[0] ?? ''))
+    room = await game.engine.openAnswers(room)
     await game.rooms.kickPlayer(room.id, game.playerTwo.id)
     room = (await game.engine.resolveSpecialVote(room))
     expect(room.state).toMatchObject({
       phase: 'ACCEPTING_ANSWERS',
       forcedPlayerId: game.playerOne.id,
+    })
+    room = await game.engine.resetClue(room)
+    expect((await game.engine.openAnswers(room)).state).toMatchObject({
+      phase: 'ACCEPTING_ANSWERS', forcedPlayerId: game.playerOne.id,
     })
   })
   it('lets players replace votes whose target was kicked', async () => {
@@ -681,6 +740,7 @@ describe('game engine', () => {
       specialAssignments: { [game.clueIds[0] ?? '']: 'forced_player' },
     }, room.status, room.stateVersion))
     room = (await game.engine.selectClue(room, game.clueIds[0] ?? ''))
+    room = await game.engine.openAnswers(room)
     room = (await game.engine.submitSpecialVote(room, game.playerOne.id, playerThree.id))
     room = (await game.engine.submitSpecialVote(room, game.playerTwo.id, playerThree.id))
     await game.rooms.kickPlayer(room.id, playerThree.id)
@@ -697,6 +757,7 @@ describe('game engine', () => {
       specialAssignments: { [game.clueIds[0] ?? '']: 'forced_player' },
     }, room.status, room.stateVersion))
     room = (await game.engine.selectClue(room, game.clueIds[0] ?? ''))
+    room = await game.engine.openAnswers(room)
     room = (await game.engine.submitSpecialVote(room, game.playerOne.id, game.playerTwo.id))
     room = (await game.engine.resolveSpecialVote(room))
     await game.engine.submitAnswer(room, game.playerTwo.id, 'Dancing Queen')
@@ -714,6 +775,7 @@ describe('game engine', () => {
       specialAssignments: { [game.clueIds[0] ?? '']: 'forced_player' },
     }, room.status, room.stateVersion))
     room = (await game.engine.selectClue(room, game.clueIds[0] ?? ''))
+    room = await game.engine.openAnswers(room)
     room = (await game.engine.submitSpecialVote(room, game.playerOne.id, game.playerTwo.id))
     room = (await game.engine.resolveSpecialVote(room))
     await game.engine.submitAnswer(room, game.playerTwo.id, 'Wrong')
@@ -724,7 +786,7 @@ describe('game engine', () => {
     ]))
     room = (await game.engine.resetClue(room))
     expect(room.state).toMatchObject({
-      phase: 'SPECIAL_VOTE',
+      phase: 'CLUE_READY',
       specialVotes: {},
     })
     expect(room.state.forcedPlayerId).toBeUndefined()
@@ -738,6 +800,7 @@ describe('game engine', () => {
       specialAssignments: { [game.clueIds[1] ?? '']: 'forced_player' },
     }, room.status, room.stateVersion))
     room = (await game.engine.selectClue(room, game.clueIds[1] ?? ''))
+    room = await game.engine.openAnswers(room)
     room = (await game.engine.submitSpecialVote(room, game.playerOne.id, game.playerTwo.id))
     room = (await game.engine.resolveSpecialVote(room))
     await game.engine.submitAnswer(room, game.playerTwo.id, 90)

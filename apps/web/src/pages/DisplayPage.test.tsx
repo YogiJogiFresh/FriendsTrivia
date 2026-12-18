@@ -25,6 +25,17 @@ beforeEach(() => {
 
 afterEach(() => vi.unstubAllGlobals())
 
+it('shows the effective Speed Round duration without mounting the question', () => {
+  game.room.phase = 'CLUE_READY'
+  game.room.finalRound = false
+  game.clues = [{ id: 'clue', categoryId: 'cat', type: 'music-free-text', used: false,
+    value: 400, prompt: 'Hidden question', special: 'speed_round', timerSeconds: 15 }]
+  const html = render()
+  expect(html).toContain('Speed Round')
+  expect(html).toContain('15 seconds')
+  expect(html).not.toMatch(/Hidden question|Display zoom|role="timer"/)
+})
+
 it('draws per player, not avatar or position, and keeps the pick on reconnect', () => {
   const picks = () => [...render().matchAll(/data-motion="(\w+)"/g)].map(match => match[1])
   const first = picks()

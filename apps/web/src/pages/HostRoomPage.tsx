@@ -92,6 +92,7 @@ export function HostRoomPage() {
   const phase = room.phase
   const nextAction = nextHostAction(game)
   const isPaused = phase === 'PAUSED'
+  const pausedSpecial = isPaused && currentClue?.special && room.pausedSeconds === undefined
   const gainLeaders = phase === 'REVEAL' || phase === 'LEADERBOARD' ? mostGained(game.leaderboard) : undefined
   const wageredCount = game.wageredPlayerIds.length
   const allPlayersWagered = players.length > 0 && wageredCount === players.length
@@ -196,6 +197,18 @@ export function HostRoomPage() {
             </Card>
           ) : null}
 
+          {(phase === 'CLUE_READY' || pausedSpecial) && currentClue?.special ? (
+            <Card className={styles.cluePanel}>
+              <div className={styles.specialBanner}>
+                <Badge tone="warning">{SPECIAL_DETAILS[currentClue.special].name}</Badge>
+                <span>{isPaused ? 'Game paused.' : 'Players are reading the rules.'}</span>
+              </div>
+              <Button variant="primary" size="lg" onClick={() => run(isPaused ? 'resume' : 'openAnswers')}>
+                {isPaused ? 'Resume game' : currentClue.special === 'forced_player' ? 'Start voting' : 'Start question'}
+              </Button>
+            </Card>
+          ) : null}
+
           {phase === 'SPECIAL_VOTE' ? (
             <Card className={styles.cluePanel}>
               <div className={styles.specialBanner}>
@@ -216,7 +229,7 @@ export function HostRoomPage() {
             </Card>
           ) : null}
 
-          {(phase === 'CLUE_READY' || phase === 'ACCEPTING_ANSWERS' || phase === 'FINAL_QUESTION' || phase === 'ANSWERS_CLOSED' || (phase === 'PAUSED' && currentClue)) &&
+          {((phase === 'CLUE_READY' && !currentClue?.special) || phase === 'ACCEPTING_ANSWERS' || phase === 'FINAL_QUESTION' || phase === 'ANSWERS_CLOSED' || (isPaused && !pausedSpecial)) &&
           currentClue ? (
             <Card className={styles.cluePanel}>
               <span className={styles.clueMeta}>

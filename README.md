@@ -147,7 +147,12 @@ In team games, every player's score contributes to their team total. Leaderboard
 show each member's individual contribution beneath the team.
 
 Enabled clue specials are randomly assigned once when the game starts and remain hidden until their
-clue is selected. **Double Points** doubles positive awards, **Double or Nothing** doubles positive
+clue is selected. Players see the rule and stakes on their phones and the shared display before
+the question or music starts. The introduction is untimed. Choose **Start question** to begin,
+or **Start voting** for Forced Player. Once a player is selected, the question starts immediately.
+**Reset Clue** returns a special to its introduction. Ordinary clues still open immediately.
+
+**Double Points** doubles positive awards, **Double or Nothing** doubles positive
 awards but deducts the clue value for incorrect or missing answers, and **Speed Round** halves the
 answer timer. **Forced Player** lets everyone nominate another player as the sole answerer; that
 player earns the full clue value for a correct answer, while every other player earns it if the

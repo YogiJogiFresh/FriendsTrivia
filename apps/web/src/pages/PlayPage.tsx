@@ -7,6 +7,7 @@ import { useLocation, useParams } from 'react-router-dom'
 import { usePlayerRoom } from '../data/hooks'
 import { useCountdown } from '../data/hooks/useCountdown'
 import { SPECIAL_DETAILS } from '../data/types'
+import { SpecialIntro } from '../components/answers/SpecialIntro'
 import {
   AnswerPanel,
   Badge,
@@ -301,8 +302,10 @@ export function PlayPage() {
 
         {game.room.phase === 'CLUE_READY' ? (
           <div className={styles.centeredState}>
-            <h1>Get ready!</h1>
-            <p>The next clue is about to start on the shared screen.</p>
+            {currentClue?.special ? <SpecialIntro clue={currentClue} /> : <>
+              <h1>Get ready!</h1>
+              <p>The next clue is about to start on the shared screen.</p>
+            </>}
           </div>
         ) : null}
 

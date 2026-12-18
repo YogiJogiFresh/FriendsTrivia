@@ -39,6 +39,20 @@ beforeEach(() => {
 
 const render = () => renderToStaticMarkup(<PlayPage />)
 
+it('shows the special stakes before answering or voting and retains ordinary ready copy', () => {
+  game.room.phase = 'CLUE_READY'
+  expect(render()).toContain('Get ready!')
+  const clue = game.clues[0]!
+  clue.special = 'double_points'
+  expect(render()).toContain('400 points')
+  clue.special = 'double_or_nothing'
+  expect(render()).toContain('lose 200 points')
+  clue.special = 'forced_player'
+  const html = render()
+  expect(html).toContain('Waiting for the host to start voting')
+  expect(html).not.toMatch(/Question text|votes received|Submit answer|role="timer"/)
+})
+
 it('opts out of browser suggestions on the join form and nickname field', () => {
   room.needsNickname = true
   const html = render()
