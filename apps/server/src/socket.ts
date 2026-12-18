@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { TLSSocket } from 'node:tls'
 import { Server, type Socket } from 'socket.io'
+import { ClientEventSchemas } from '@friends-trivia/shared'
 import { DomainError, type RoomRef } from './domain.js'
 import { createToken, hashToken, tokenMatches } from './ids.js'
 import type { GameEngine } from './game/engine.js'
@@ -360,6 +361,22 @@ export function registerSocketServer(app: FastifyInstance, rooms: RoomRepository
           }
         })
       }, false)
+    })
+    socket.on('player:update-profile', (payload: { requestId?: string }, ack: Ack) => {
+      const playerId = socket.data.playerId
+      handle(ack, async () => {
+        enforceInterval('player:update-profile', 250)
+        const parsed = ClientEventSchemas['player:update-profile'].safeParse(payload)
+        if (!parsed.success) throw new Error('Use a nickname of 1-24 characters and a valid avatar')
+        const room = await requireSocketRoom()
+        if (socket.data.role !== 'player' || typeof playerId !== 'string' || playerId !== socket.data.playerId)
+          throw new Error('Player authorization required')
+        const { nickname, avatarId, expectedRoomGeneration } = parsed.data
+        if (room.ref.generation !== expectedRoomGeneration) throw new Error('Room has been replaced')
+        await rooms.updateProfile(room, playerId, nickname, avatarId)
+        engine.afterCommit(() => broadcast(room.id))
+        return engine.publicSnapshot(room)
+      }, true, payload?.requestId)
     })
     socket.on('player:reconnect', (payload: {
       code?: string

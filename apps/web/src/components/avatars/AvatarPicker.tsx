@@ -1,21 +1,24 @@
 import { useRef, useState } from 'react'
-import { avatars, type AvatarId } from '@friends-trivia/shared/avatars'
+import { avatars, isAvatarId, type AvatarId } from '@friends-trivia/shared/avatars'
 import { Button } from '../common'
 import { Avatar } from './Avatar'
 import styles from './AvatarPicker.module.css'
 
 const ids = Object.keys(avatars) as AvatarId[]
 
-export function AvatarPicker({ disabled }: { disabled: boolean }) {
-  const [selected, setSelected] = useState(() => ids[Math.floor(Math.random() * ids.length)]!)
+export function AvatarPicker({ disabled, initialAvatarId }: { disabled: boolean; initialAvatarId?: string | null }) {
+  const [selected, setSelected] = useState(() => initialAvatarId === undefined
+    ? ids[Math.floor(Math.random() * ids.length)]!
+    : isAvatarId(initialAvatarId) ? initialAvatarId : undefined)
   const dialog = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
+  const label = selected ? avatars[selected] : 'No avatar'
 
   return (
     <div className={styles.choice}>
-      <input type="hidden" name="avatarId" value={selected} />
+      {selected && <input type="hidden" name="avatarId" value={selected} />}
       <Avatar id={selected} size="3.5rem" />
-      <strong>{avatars[selected]}</strong>
+      <strong>{label}</strong>
       <Button variant="secondary" disabled={disabled} aria-haspopup="dialog" aria-label="Change avatar"
         onClick={() => {
           setOpen(true)
@@ -25,7 +28,7 @@ export function AvatarPicker({ disabled }: { disabled: boolean }) {
         <div className={styles.header}>
           <div>
             <h2 id="avatar-title">Pick your dog</h2>
-            <span>Selected: {avatars[selected]}</span>
+            <span>Selected: {label}</span>
           </div>
           <Button variant="ghost" onClick={() => dialog.current?.close()}>Cancel</Button>
         </div>

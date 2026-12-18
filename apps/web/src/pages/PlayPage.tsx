@@ -6,7 +6,7 @@ import type { CSSProperties, FormEvent } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
 import { usePlayerRoom } from '../data/hooks'
 import { useCountdown } from '../data/hooks/useCountdown'
-import { SPECIAL_DETAILS } from '../data/types'
+import { SPECIAL_DETAILS, type Player } from '../data/types'
 import { SpecialIntro } from '../components/answers/SpecialIntro'
 import {
   AnswerPanel,
@@ -23,6 +23,64 @@ import {
 import type { AnswerSubmission } from '../components'
 import styles from './PlayPage.module.css'
 import { RoundResults } from '../components/leaderboard/RoundResults'
+
+function NicknameField({ value, onChange, disabled, error }: {
+  value: string
+  onChange: (name: string) => void
+  disabled: boolean
+  error?: string
+}) {
+  return (
+    <TextField label="Nickname" value={value} onChange={event => onChange(event.target.value)}
+      placeholder="e.g. Jamie" maxLength={24} disabled={disabled} autoFocus
+      autoComplete="off" autoCorrect="off" spellCheck={false} error={error} />
+  )
+}
+
+function LobbyProfile({ seat, connected, updateProfile }: {
+  seat: Player
+  connected: boolean
+  updateProfile: ReturnType<typeof usePlayerRoom>['updateProfile']
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string>()
+
+  if (draft === null) return (
+    <Button variant="secondary" disabled={!connected} onClick={() => {
+      setError(undefined)
+      setDraft(seat.nickname)
+    }}>Edit profile</Button>
+  )
+
+  async function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (saving || !connected || !draft?.trim()) return
+    const avatarId = new FormData(event.currentTarget).get('avatarId')
+    setSaving(true)
+    setError(undefined)
+    try {
+      await updateProfile(draft.trim(), typeof avatarId === 'string' ? avatarId : undefined)
+      setDraft(null)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save your profile.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <form className={styles.joinForm} aria-label="Edit profile" autoComplete="off" onSubmit={save}>
+      <NicknameField value={draft} onChange={setDraft} disabled={saving} />
+      <AvatarPicker disabled={saving} initialAvatarId={seat.avatarId ?? null} />
+      {error && <p role="alert" className={styles.teamError}>{error}</p>}
+      <div className={styles.profileActions}>
+        <Button variant="secondary" disabled={saving} onClick={() => setDraft(null)}>Cancel</Button>
+        <Button type="submit" disabled={saving || !connected || !draft.trim()}>{saving ? 'Saving…' : 'Save'}</Button>
+      </div>
+    </form>
+  )
+}
 
 /**
  * Player phone controller shell. Designed for one-thumb use: the primary
@@ -45,6 +103,7 @@ export function PlayPage() {
     nickname,
     playerId,
     join,
+    updateProfile,
     joining,
     joinError,
     reconnecting,
@@ -129,19 +188,8 @@ export function PlayPage() {
         <div className={styles.main}>
           <form className={styles.joinForm} onSubmit={handleJoin} autoComplete="off" noValidate>
             <h1>Join room {roomCode}</h1>
-            <TextField
-              label="Nickname"
-              value={nicknameDraft}
-              onChange={(event) => setNicknameDraft(event.target.value)}
-              placeholder="e.g. Jamie"
-              maxLength={24}
-              disabled={waiting || joining}
-              autoFocus
-              autoComplete="off"
-              autoCorrect="off"
-              spellCheck={false}
-              error={joinError ?? undefined}
-            />
+            <NicknameField value={nicknameDraft} onChange={setNicknameDraft}
+              disabled={waiting || joining} error={joinError ?? undefined} />
             <div hidden={Boolean(matchingSeat) || waiting}>
               <AvatarPicker key={`${roomCode}:${game?.room.generation}`} disabled={joining || waiting || Boolean(matchingSeat)} />
             </div>
@@ -289,6 +337,8 @@ export function PlayPage() {
               paused={connection !== 'connected'} />
             <h1>You&apos;re in!</h1>
             <p>Waiting for the host to start the game…</p>
+            {seat && <LobbyProfile key={`${game.room.code}:${game.room.generation}:${seat.id}`}
+              seat={seat} connected={connection === 'connected' && seat.connected} updateProfile={updateProfile} />}
             <RosterList players={game.players} />
           </div>
         ) : null}

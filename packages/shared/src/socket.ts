@@ -40,6 +40,14 @@ export const ClientEventSchemas = {
       teamName: z.string().trim().min(1).max(30).optional(),
     })
     .strict(),
+  'player:update-profile': z
+    .object({
+      requestId: z.string().regex(/^[A-Za-z0-9_-]{8,100}$/),
+      expectedRoomGeneration: z.string().min(1).max(128),
+      nickname: z.string().trim().min(1).max(24),
+      avatarId: AvatarIdSchema.optional(),
+    })
+    .strict(),
   'player:reconnect': z
     .object({
       requestId: RequestIdSchema,

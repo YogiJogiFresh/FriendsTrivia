@@ -163,6 +163,31 @@ describe('host admin reauthentication', () => {
   })
 })
 
+describe('player profile edits', () => {
+  const edited = { ...snapshot, snapshotSequence: 2, players: [{ ...snapshot.players[0]!, nickname: 'Sam', avatarId: 'F1' }] }
+  it('uses the accepted profile without replacing the reconnect credentials', async () => {
+    render(() => usePlayerRoom('ROOM')); await settle()
+    harness.emit.mockResolvedValueOnce(edited)
+    await render(() => usePlayerRoom('ROOM')).updateProfile(' Sam ', 'F1')
+    expect(harness.emit).toHaveBeenLastCalledWith('player:update-profile', {
+      nickname: 'Sam', avatarId: 'F1', expectedRoomGeneration: 'generation',
+    })
+    event('room:snapshot', snapshot)
+    const state = render(() => usePlayerRoom('ROOM'))
+    expect(state.nickname).toBe('Sam')
+    expect(state.game?.players[0]).toMatchObject({ id: 'alex', avatarId: 'F1', teamName: 'Blue', score: 100 })
+    expect(harness.identities.get('ROOM')).toEqual({ ...identity, nickname: 'Sam' })
+  })
+
+  it('reconciles a lost acknowledgement from the reconnected seat without a second edit', async () => {
+    render(() => usePlayerRoom('ROOM')); await settle()
+    harness.emit.mockRejectedValueOnce(new SocketAckError('No response', 'timeout')).mockResolvedValueOnce(edited)
+    await render(() => usePlayerRoom('ROOM')).updateProfile('Sam', 'F1')
+    expect(harness.emit.mock.calls.map(call => call[0])).toEqual(['player:reconnect', 'player:update-profile', 'player:reconnect'])
+    expect(render(() => usePlayerRoom('ROOM')).nickname).toBe('Sam')
+  })
+})
+
 describe('player seat recovery', () => {
   it('probes visible tabs without reconnecting, coalesces focus signals, and cleans up on unmount', async () => {
     vi.useFakeTimers()

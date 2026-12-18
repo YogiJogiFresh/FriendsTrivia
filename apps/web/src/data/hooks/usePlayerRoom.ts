@@ -29,6 +29,7 @@ export interface PlayerRoomResult {
   nickname: string | null
   playerId: string | null
   join: (nickname: string, teamName?: string, avatarId?: string) => Promise<void>
+  updateProfile: (nickname: string, avatarId?: string) => Promise<void>
   joining: boolean
   joinError: string | null
   reconnecting: boolean
@@ -69,7 +70,6 @@ interface RecoveredIdentity {
 export function usePlayerRoom(roomCode: string): PlayerRoomResult {
   const [snapshot, setSnapshot] = useState<RawSnapshot | null>(null)
   const [playerId, setPlayerId] = useState<string | null>(null)
-  const [nickname, setNickname] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
   const [needsNickname, setNeedsNickname] = useState(false)
   const [fatalError, setFatalError] = useState<string | null>(null)
@@ -102,7 +102,6 @@ export function usePlayerRoom(roomCode: string): PlayerRoomResult {
     setNeedsNickname(false)
     setSnapshot(null)
     setPlayerId(null)
-    setNickname(null)
     activePlayerIdRef.current = null
     recoveryRef.current = null
     setRecovery(null)
@@ -160,7 +159,6 @@ export function usePlayerRoom(roomCode: string): PlayerRoomResult {
           if (cancelled || attempt !== generation) return
           activePlayerIdRef.current = identity?.playerId ?? null
           setPlayerId(identity?.playerId ?? null)
-          setNickname(identity?.nickname ?? null)
           applySnapshot(next)
           uncertainScope.current = null
           setSubmitting(pendingAnswer.current)
@@ -178,7 +176,6 @@ export function usePlayerRoom(roomCode: string): PlayerRoomResult {
             clearPlayerIdentity(roomCode)
             activePlayerIdRef.current = null
             setPlayerId(null)
-            setNickname(null)
             setAnswerReceipt(undefined)
             receipt.current = undefined
             latest.current = null
@@ -257,7 +254,6 @@ export function usePlayerRoom(roomCode: string): PlayerRoomResult {
       setAnswerReceipt(next.snapshot.ownSubmission)
       activePlayerIdRef.current = next.playerId
       setPlayerId(next.playerId)
-      setNickname(next.nickname)
       applySnapshot(next.snapshot)
       setNeedsNickname(false)
       setLoading(false)
@@ -378,7 +374,6 @@ export function usePlayerRoom(roomCode: string): PlayerRoomResult {
         })
         setPlayerId(result.playerId)
         activePlayerIdRef.current = result.playerId
-        setNickname(nicknameInput)
         applySnapshotRef.current(result.snapshot)
         setNeedsNickname(false)
         setAnswerReceipt(undefined)
@@ -392,6 +387,38 @@ export function usePlayerRoom(roomCode: string): PlayerRoomResult {
     },
     [roomCode],
   )
+
+  const nickname = snapshot?.players.find(player => player.playerId === playerId)?.nickname ?? null
+  useEffect(() => {
+    if (!nickname || !playerId || snapshot?.code !== roomCode) return
+    const identity = getPlayerIdentity(roomCode)
+    if (identity?.playerId === playerId && identity.nickname !== nickname)
+      savePlayerIdentity(roomCode, { ...identity, nickname })
+  }, [nickname, playerId, roomCode, snapshot?.code])
+
+  async function updateProfile(name: string, avatarId?: string) {
+    const expectedRoomGeneration = snapshot?.roomGeneration
+    if (!playerId || playerId !== activePlayerIdRef.current || !getSocket().connected)
+      throw new Error('Wait until your seat reconnects.')
+    if (!expectedRoomGeneration || latest.current?.roomGeneration !== expectedRoomGeneration || latest.current.phase !== 'LOBBY')
+      throw new Error('Profiles can only be changed before the game starts.')
+    const attempt = lifecycle.current
+    const currentSeat = () => attempt === lifecycle.current && activePlayerIdRef.current === playerId &&
+      latest.current?.roomGeneration === expectedRoomGeneration
+    try {
+      const next = await emitWithAck<RawSnapshot>('player:update-profile', {
+        nickname: name.trim(), avatarId, expectedRoomGeneration,
+      })
+      if (currentSeat()) applySnapshotRef.current(next)
+    } catch (error) {
+      if (currentSeat() && error instanceof SocketAckError && error.code === 'timeout') {
+        await synchronizeRef.current()
+        const seat = latest.current?.players.find(player => player.playerId === playerId)
+        if (currentSeat() && seat?.nickname === name.trim() && (!avatarId || seat.avatarId === avatarId)) return
+      }
+      throw error
+    }
+  }
 
   const submitAnswer = useCallback(
     async (answer: string | number) => {
@@ -499,6 +526,7 @@ export function usePlayerRoom(roomCode: string): PlayerRoomResult {
     nickname,
     playerId,
     join,
+    updateProfile,
     joining,
     joinError,
     reconnecting,

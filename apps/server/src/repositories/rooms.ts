@@ -123,6 +123,21 @@ export class RoomRepository {
       return { player, reconnectToken }
     })
   }
+  async updateProfile(room: RoomRecord, playerId: string, nickname: string, avatarId?: string): Promise<void> {
+    nickname = nickname.trim()
+    if (!nickname || nickname.length > 24) throw new Error('Nickname must be 1-24 characters')
+    if (avatarId !== undefined && !isAvatarId(avatarId)) throw new Error('Choose a valid avatar')
+    await this.runRoom(room.id, async () => {
+      const current = this.current()
+      if (current.ref.generation !== room.ref.generation || current.room.status !== 'lobby' ||
+        current.room.state.phase !== 'LOBBY') throw new Error('Profiles can only be changed before the game starts')
+      const seat = current.activeScores.find(entry => entry.playerId === playerId)
+      if (!seat?.connected) throw new DomainError('invalid_identity', 'Reconnect to your seat before editing')
+      const profile = { nickname, avatarId: avatarId ?? seat.avatarId }
+      if (nickname !== seat.nickname || profile.avatarId !== seat.avatarId)
+        this.setChange({ kind: 'profile', playerId, profile })
+    })
+  }
   async reconnect(room: RoomRecord, playerId: string, token: string): Promise<PlayerRecord | undefined> {
     return this.runRoom(room.id, async () => {
       const current = this.current()
@@ -141,6 +156,7 @@ export class RoomRepository {
     if (context.change.kind === 'join' && context.change.player.id === id) return context.change.player
     const player = await this.store.loadPlayer(context.loaded.ref, id)
     if (!player) return undefined
+    if (context.change.kind === 'profile' && context.change.playerId === id) return { ...player, ...context.change.profile }
     if (context.change.kind === 'kick' && context.change.playerId === id) return { ...player, kicked: true, connected: false }
     return player
   }
@@ -171,6 +187,8 @@ export class RoomRepository {
     const players = await this.store.listPlayers(await this.ref(roomId))
     const change = this.commands.getStore()?.change
     if (change?.kind === 'join') return [...players, change.player]
+    if (change?.kind === 'profile') return players.map(player =>
+      player.id === change.playerId ? { ...player, ...change.profile } : player)
     if (change?.kind === 'kick') return players.filter(({ id }) => id !== change.playerId)
     return players
   }
@@ -181,6 +199,8 @@ export class RoomRepository {
     if (change?.kind === 'join') return [...scores, { playerId: change.player.id, nickname: change.player.nickname,
       teamName: change.player.teamName, avatarId: change.player.avatarId, connected: true, score: 0 }]
     if (change?.kind === 'kick') return scores.filter(({ playerId }) => playerId !== change.playerId)
+    if (change?.kind === 'profile') return scores.map(score =>
+      score.playerId === change.playerId ? { ...score, ...change.profile } : score)
     if (change?.kind === 'connection' || change?.kind === 'recover')
       return scores.map((score) => score.playerId === change.playerId
         ? { ...score, connected: change.kind === 'recover' || change.connected } : score)

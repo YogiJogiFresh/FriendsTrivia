@@ -74,7 +74,7 @@ the release must include all three artifacts for automatic updates to work.
 2. Open the printed LAN URL on the host computer.
 3. Use **Host a Game** to create or import a pack, arrange categories and clues, and select a pack. Optionally enter 2-8 team names and enable clue specials before creating the room.
 4. Open the shared display on the TV/projector and confirm that its audio test plays through the room speakers.
-5. Players scan the QR code or enter the four-character room code. Enter a nickname, keep the random dog or tap **Change** to pick from 60, choose a team if prompted, then tap **Join**. Players can share a dog. Reconnecting or recovering a seat restores its original dog.
+5. Players scan the QR code or enter the four-character room code. Enter a nickname, keep the random dog or tap **Change** to pick from 60, choose a team if prompted, then tap **Join**. Players can share a dog. Reconnecting or recovering a seat restores its latest saved nickname and dog.
 6. Start the game, select clues from the host control, and use the reveal/leaderboard controls between clues.
 
 When the board is complete, **Start Final Question** opens the existing wager stage if the pack
@@ -84,6 +84,10 @@ During Final wagers, Shared Display shows the top five individual players and th
 even in team games. Other leaderboards retain their normal team presentation.
 
 After joining, players see their own dog doing **Happy Wiggle** until the game starts.
+In the lobby, tap **Edit profile** to change your nickname or dog, even if the host
+has locked new joins. **Save** updates both together without changing your team or
+seat. Nicknames must be unique and 1–24 characters long. A rename frees the old name
+immediately. **Cancel** or starting the game discards unsaved changes.
 
 On Shared Display, everyone tied for the largest positive clue gain celebrates on
 the clue leaderboard. **Finish game** celebrates all top scorers or every member

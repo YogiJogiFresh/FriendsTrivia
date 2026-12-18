@@ -28,7 +28,8 @@ beforeEach(() => {
   }
   room = {
     game, loading: false, needsNickname: false, fatalError: null, nickname: 'Alex', playerId: 'alex',
-    join: vi.fn(async () => {}), joining: false, joinError: null, reconnecting: false, reconnectError: null,
+    join: vi.fn(async () => {}), updateProfile: vi.fn(async () => {}),
+    joining: false, joinError: null, reconnecting: false, reconnectError: null,
     retryReconnect: vi.fn(), recovery: null, requestRecovery: vi.fn(async () => {}),
     answerSubmitted: false, answerScopeKey: 'attempt', submitAnswer: vi.fn(async () => {}),
     submitWager: vi.fn(async () => {}), submitSpecialVote: vi.fn(async () => {}), submitting: false, submitError: null,
@@ -66,11 +67,13 @@ it('opts out of browser suggestions on the join form and nickname field', () => 
 describe('joined lobby', () => {
   it('loops only the local dog until the game starts', () => {
     game.room.phase = 'LOBBY'
+    game.room.locked = true
     game.players = ['other', 'alex'].map((id, i) => ({
       id, nickname: id, teamName: null, score: 0, connected: true, avatarId: i ? 'F1' : 'A1',
     }))
     const html = render()
     expect(html).toContain('/avatars/victory/F1.webp')
+    expect(html).toContain('Edit profile')
     expect(html).not.toContain('/avatars/victory/A1.webp')
     expect(html).toContain('data-motion="wiggle"')
     expect(html).toContain('animation-iteration-count:infinite')
@@ -78,6 +81,8 @@ describe('joined lobby', () => {
     game.connection = 'reconnecting'
     expect(render()).toMatch(/data-motion="wiggle"[^>]*animation-play-state:paused/)
     game.room.phase = 'BOARD'
+    game.connection = 'connected'
+    expect(render()).not.toContain('Edit profile')
     expect(render()).not.toContain('/avatars/victory/')
   })
 

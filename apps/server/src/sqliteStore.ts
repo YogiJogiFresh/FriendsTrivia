@@ -310,6 +310,20 @@ export function createSqliteStore(database: Persistence | Database.Database): Do
                 await db.statement('playerInsert').run(change.player.id, current.id, change.player.nickname,
                   change.player.teamName, change.player.avatarId ?? null, change.player.reconnectTokenHash)
                 break
+              case 'profile': {
+                if (current.status !== 'lobby' || current.state.phase !== 'LOBBY')
+                  throw new DomainError('conflict', 'Profiles can only be changed before the game starts')
+                const { nickname, avatarId } = change.profile
+                // SQLite's built-in lower() only folds ASCII.
+                const others = raw.prepare('SELECT nickname FROM players WHERE room_id = ? AND id <> ?')
+                  .all(current.id, change.playerId) as Array<{ nickname: string }>
+                if (others.some(other => other.nickname.trim().toLocaleLowerCase() === nickname.toLocaleLowerCase()))
+                  throw new DomainError('nickname_taken', 'That nickname is already in use')
+                const updated = raw.prepare('UPDATE players SET nickname = ?, avatar_id = ? WHERE room_id = ? AND id = ? AND connected = 1 AND kicked = 0')
+                  .run(nickname, avatarId ?? null, current.id, change.playerId)
+                if (!updated.changes) throw new DomainError('invalid_identity', 'Reconnect to your seat before editing')
+                break
+              }
               case 'connection': await db.statement('playerConnected').run(change.connected ? 1 : 0, change.playerId); break
               case 'recover': {
                 if (['finished', 'abandoned'].includes(current.status))
@@ -366,7 +380,7 @@ export function createSqliteStore(database: Persistence | Database.Database): Do
             }
           } catch (error) {
             if (!isUniqueViolation(error)) throw error
-            if (change.kind === 'join') throw new DomainError('nickname_taken', 'That nickname is already in use')
+            if (change.kind === 'join' || change.kind === 'profile') throw new DomainError('nickname_taken', 'That nickname is already in use')
             if (change.kind === 'submission') throw new DomainError('duplicate_answer', 'You already answered this clue')
             if (change.kind === 'wager') throw new DomainError('duplicate_wager', 'Your final wager is already locked')
             throw new DomainError('conflict', 'Room command already applied')

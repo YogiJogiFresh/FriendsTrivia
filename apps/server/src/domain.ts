@@ -100,6 +100,7 @@ export interface RoundResult {
 export type RoomChange =
   | { kind: 'none' }
   | { kind: 'join'; player: PlayerRecord }
+  | { kind: 'profile'; playerId: string; profile: Pick<PlayerRecord, 'nickname' | 'avatarId'> }
   | { kind: 'connection'; playerId: string; connected: boolean }
   | { kind: 'recover'; playerId: string; reconnectTokenHash: string }
   | { kind: 'kick'; playerId: string }

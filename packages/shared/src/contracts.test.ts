@@ -22,6 +22,17 @@ it('accepts optional roster IDs, not image URLs or unknown picks', () => {
   }
 })
 
+it('accepts only the editable lobby fields and a valid command context', () => {
+  const edit = ClientEventSchemas['player:update-profile']
+  const player = { requestId: 'request-1', expectedRoomGeneration: 'game', nickname: ' Alex ' }
+  expect(edit.parse(player).nickname).toBe('Alex')
+  expect(edit.parse({ ...player, avatarId: 'A1' }).avatarId).toBe('A1')
+  for (const patch of [{ nickname: ' ' }, { nickname: 'x'.repeat(25) }, { playerId: 'other' },
+    { teamName: 'Blue' }, { avatarId: 'unknown' }, { expectedRoomGeneration: '' }]) {
+    expect(edit.safeParse({ ...player, ...patch }).success).toBe(false)
+  }
+})
+
 const validManifest = {
   schemaVersion: 1,
   pack: {

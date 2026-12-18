@@ -26,6 +26,7 @@ export interface Audit extends Document { generation: string; award?: ScoreAward
 interface Receipt extends Document { generation: string; payload: string }
 interface CreationReceipt extends Document { ref: RoomRef; payload: string }
 export const roomItemId = (ref: RoomRef, suffix: string) => `g:${ref.generation}:${suffix}`
+const nicknameKey = (ref: RoomRef, nickname: string) => roomItemId(ref, `nickname:${digest(nickname.trim().toLocaleLowerCase())}`)
 export const attemptKey = (attempt: AttemptRef) => `${attempt.clueId}:${attempt.attempt}`
 export const resultItemId = (ref: RoomRef, attempt: AttemptRef) => roomItemId(ref, `result:${attemptKey(attempt)}`)
 export const invalidationItemId = (ref: RoomRef, attempt: AttemptRef) => roomItemId(ref, `invalid:${attemptKey(attempt)}`)
@@ -344,13 +345,33 @@ export class CosmosRooms implements RoomStore {
           throw new DomainError('conflict', 'This room is not accepting players')
         const player = change.player
         if (player.roomId !== ref.id) throw new DomainError('conflict', 'Player belongs to another room')
-        const nicknameId = roomItemId(ref, `nickname:${digest(player.nickname.trim().toLocaleLowerCase())}`)
+        const nicknameId = nicknameKey(ref, player.nickname)
         if (await this.access.read(ref.code, nicknameId)) throw new DomainError('nickname_taken', 'That nickname is already in use')
         await this.locator(`player:${player.id}`, ref)
         writes.push({ type: 'create', doc: document(ref.code, roomItemId(ref, `player:${player.id}`), 'player', { generation: ref.generation, player }) },
           { type: 'create', doc: document(ref.code, nicknameId, 'nickname', { generation: ref.generation, playerId: player.id }) })
         next.activeScores.push({ playerId: player.id, nickname: player.nickname, teamName: player.teamName,
           avatarId: player.avatarId, score: 0, connected: player.connected })
+        break
+      }
+      case 'profile': {
+        if (next.room.status !== 'lobby' || next.room.state.phase !== 'LOBBY')
+          throw new DomainError('conflict', 'Profiles can only be changed before the game starts')
+        const player = await this.access.read<PlayerDoc>(ref.code, roomItemId(ref, `player:${change.playerId}`))
+        const score = next.activeScores.find(entry => entry.playerId === change.playerId)
+        if (!player?.player.connected || player.player.kicked || !score)
+          throw new DomainError('invalid_identity', 'Reconnect to your seat before editing')
+        const oldKey = nicknameKey(ref, player.player.nickname)
+        const newKey = nicknameKey(ref, change.profile.nickname)
+        if (oldKey !== newKey) {
+          const old = await this.access.read<Document & { playerId: string }>(ref.code, oldKey)
+          if (old?.playerId !== change.playerId) throw new DomainError('conflict', 'Nickname reservation changed')
+          if (await this.access.read(ref.code, newKey)) throw new DomainError('nickname_taken', 'That nickname is already in use')
+          writes.push(remove(old), { type: 'create', doc: document(ref.code, newKey, 'nickname',
+            { generation: ref.generation, playerId: change.playerId }) })
+        }
+        writes.push(replace({ ...player, player: { ...player.player, ...change.profile } }))
+        Object.assign(score, change.profile)
         break
       }
       case 'connection':

@@ -84,7 +84,12 @@ Active player answer/wager layouts keep actions outside their scrollable content
 `public/avatars` WebP strips (rest, blink, tongue). Fresh joins send an optional
 `avatarId`; RoomRepository validates it and SQLite/Cosmos retain it on the seat
 and active scores. Live views use the roster and leaderboard snapshot mappings.
-Older seats without a dog remain name-only.
+Older seats without a dog remain name-only unless they choose one. In LOBBY,
+`PlayPage` and `usePlayerRoom` send `player:update-profile` for the connected
+player's own seat. `RoomRepository` serializes edits with game start, independent
+of the join lock. SQLite updates the player row; Cosmos updates the player,
+active score and nickname reservation in one batch. Accepted snapshots refresh
+the stored nickname without changing the reconnect token.
 
 `components/avatars/VictoryDog.tsx` uses `public/avatars/victory/<id>.webp`
 instead of the portrait strip. Each lossless sheet has three columns (Hop, Flip,

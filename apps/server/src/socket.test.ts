@@ -102,6 +102,77 @@ async function disconnected(game: Awaited<ReturnType<typeof fixture>>, playerId:
 }
 
 describe('socket persistence acknowledgements', () => {
+  it.each([false, true])('updates the same seat in a locked lobby and broadcasts it (cloud: %s)', async cloud => {
+    const game = await fixture(cloud)
+    const { code, ref } = game.room
+    const player = await game.client(), display = await game.client(), host = await game.client()
+    const joined = (await emit<Joined>(player, 'player:join', { code, nickname: 'Alex', avatarId: 'A1' })).data!
+    await game.rooms.join(game.room, 'Jo', undefined, 'A2')
+    await game.rooms.setJoiningLocked(game.room.id, true)
+    await emit(display, 'room:watch', { code })
+    await emit(host, 'host:connect', { code, hostToken: game.hostToken })
+    const updates = vi.fn(), hostUpdates = vi.fn()
+    display.on('room:snapshot', updates)
+    host.on('host:snapshot', hostUpdates)
+    const edit = { expectedRoomGeneration: ref.generation, nickname: ' Jamie ', avatarId: 'A2' }
+    expect((await emit(display, 'player:update-profile', edit)).ok).toBe(false)
+    expect((await emit(host, 'player:update-profile', edit)).ok).toBe(false)
+    const saved = await emit<PlayerSnapshot>(player, 'player:update-profile', edit)
+    const changed = expect.objectContaining({ playerId: joined.playerId, nickname: 'Jamie', avatarId: 'A2' })
+    expect(saved.data?.players).toContainEqual(changed)
+    const snapshot = expect.objectContaining({ players: expect.arrayContaining([changed]) })
+    await vi.waitFor(() => {
+      expect(updates).toHaveBeenCalledWith(snapshot)
+      expect(hostUpdates).toHaveBeenCalledWith(snapshot)
+    })
+    player.disconnect()
+    await disconnected(game, joined.playerId)
+    const restored = await emit<PlayerSnapshot>(await game.client(), 'player:reconnect', {
+      code, playerId: joined.playerId, reconnectToken: joined.reconnectToken,
+    })
+    expect(restored.data?.players).toContainEqual(changed)
+    await game.rooms.setJoiningLocked(game.room.id, false)
+    await game.rooms.join(game.room, 'alex')
+    await expect(game.rooms.join(game.room, 'JAMIE')).rejects.toMatchObject({ code: 'nickname_taken' })
+  })
+
+  it('rejects stale rooms and caller-specified target seats without changing either profile', async () => {
+    const game = await fixture()
+    const first = await game.client(), second = await game.client()
+    const code = game.room.code
+    const joined = (await emit<Joined>(first, 'player:join', { code, nickname: 'Alex' })).data!
+    await emit(second, 'player:join', { code, nickname: 'Bob' })
+    const edit = { expectedRoomGeneration: game.room.ref.generation, nickname: 'New' }
+    expect((await emit(first, 'player:update-profile', { ...edit, expectedRoomGeneration: 'old' })).ok).toBe(false)
+    expect((await emit(second, 'player:update-profile', { ...edit, playerId: joined.playerId })).ok).toBe(false)
+    expect((await game.rooms.scores(game.room.id)).map(player => player.nickname).sort()).toEqual(['Alex', 'Bob'])
+  })
+
+  it.each([false, true])('keeps conflicting edits atomic and fences game start (cloud: %s)', async cloud => {
+    const { rooms, room, engine } = await fixture(cloud)
+    const a = (await rooms.join(room, 'Alex')).player
+    const b = (await rooms.join(room, 'Bob', undefined, 'B1')).player
+    await rooms.updateProfile(room, a.id, 'ALEX')
+    expect(await rooms.getPlayer(a.id)).toMatchObject({ nickname: 'ALEX' })
+    expect((await rooms.getPlayer(a.id))?.avatarId).toBeUndefined()
+    await rooms.updateProfile(room, a.id, 'ALEX', 'A1')
+    expect(await rooms.getPlayer(a.id)).toMatchObject({ nickname: 'ALEX', avatarId: 'A1' })
+    const claims = await Promise.allSettled([
+      rooms.updateProfile(room, a.id, 'Same', 'F1'), rooms.updateProfile(room, b.id, 'same', 'A1'),
+    ])
+    expect(claims[0].status).toBe('fulfilled')
+    expect(claims[1]).toMatchObject({ status: 'rejected', reason: { code: 'nickname_taken' } })
+    expect(await rooms.getPlayer(b.id)).toMatchObject({ nickname: 'Bob', avatarId: 'B1' })
+    const start = engine.startGame(room)
+    const late = rooms.updateProfile(room, b.id, 'Late', 'I3')
+    await expect(late).rejects.toThrow('before the game starts')
+    await start
+    expect(await rooms.scores(room.id)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ nickname: 'Same', avatarId: 'F1' }),
+      expect.objectContaining({ nickname: 'Bob', avatarId: 'B1' }),
+    ]))
+  })
+
   it('holds a special for late joins until the host opens the question', async () => {
     const game = await fixture()
     const code = game.room.code
