@@ -61,12 +61,12 @@ export function RoundResults({ entries, breakdown, display }: {
   ) : null
   const standings = (
     <section className={styles.section} aria-label="Leaderboard">
-      <h2>Leaderboard</h2>
+      {!display && <h2>Leaderboard</h2>}
       <Leaderboard entries={entries} paged={!!display} />
     </section>
   )
   if (display) return (
-    <DisplayPages label="results" {...display} secondary={answers}>
+    <DisplayPages label="results" {...display} secondary={answers} centerStandings>
       {standings}
     </DisplayPages>
   )

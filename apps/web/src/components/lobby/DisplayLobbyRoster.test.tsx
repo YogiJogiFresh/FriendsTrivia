@@ -21,9 +21,11 @@ it('counts partially filled pages but not rounding at a column boundary', () => 
 })
 
 it('shows paired results together or alternates unequal lists after all winner pages', () => {
-  expect(displayPages(0, 1, 1, true)).toEqual([{ primary: 0, secondary: 0 }])
-  expect(displayPages(2, 2, 3, false)).toEqual([
-    { summary: 0 }, { summary: 1 }, { primary: 0 }, { secondary: 0 },
-    { primary: 1 }, { secondary: 1 }, { secondary: 2 },
+  expect(displayPages(0, 1, 1, true, 600, 200)).toEqual([
+    { primary: 0, secondary: 0, primaryShift: 400, secondaryShift: -200 },
+  ])
+  expect(displayPages(2, 2, 3, false, 400)).toEqual([
+    { summary: 0 }, { summary: 1 }, { primary: 0, primaryShift: 0 }, { secondary: 0 },
+    { primary: 1, primaryShift: 200 }, { secondary: 1 }, { secondary: 2 },
   ])
 })

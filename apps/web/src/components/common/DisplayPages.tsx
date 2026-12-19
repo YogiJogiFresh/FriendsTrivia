@@ -10,9 +10,19 @@ interface Props {
   secondary?: ReactNode
   connected: boolean
   wide?: boolean
+  centerStandings?: boolean
 }
 
-export function DisplayPages({ label, children, summary, secondary, connected, wide }: Props) {
+function unusedWidth(flow: HTMLElement) {
+  // One section fragment per occupied CSS column. Relative positions exclude page translations.
+  const columns = flow.firstElementChild?.getClientRects()
+  if (!columns?.length) return 0
+  const frame = flow.getBoundingClientRect()
+  const columnWidth = columns[0]!.width + 2 * (columns[0]!.left - frame.left)
+  return Math.max(0, pageCount(flow) * frame.width - columns.length * columnWidth)
+}
+
+export function DisplayPages({ label, children, summary, secondary, connected, wide, centerStandings }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const [pages, setPages] = useState(() => displayPages(0, 1, secondary ? 1 : 0, !!secondary))
   const [index, setIndex] = useState(0)
@@ -46,7 +56,8 @@ export function DisplayPages({ label, children, summary, secondary, connected, w
           paired = pageCount(main) === 1 && pageCount(extra) === 1
           element.dataset.paired = String(paired)
         }
-        return displayPages(separate ? pageCount(intro) : 0, pageCount(main), extra ? pageCount(extra) : 0, paired)
+        return displayPages(separate ? pageCount(intro) : 0, pageCount(main), extra ? pageCount(extra) : 0, paired,
+          centerStandings ? unusedWidth(main) : 0, centerStandings && paired && extra ? unusedWidth(extra) : 0)
       }
       const full = layout(false)
       const next = full.length > 1 ? layout(true) : full
@@ -67,7 +78,7 @@ export function DisplayPages({ label, children, summary, secondary, connected, w
       cancelAnimationFrame(frame)
       document.fonts?.removeEventListener('loadingdone', measure)
     }
-  }, [children, summary, secondary, wide])
+  }, [children, summary, secondary, wide, centerStandings])
 
   useEffect(() => {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -92,8 +103,8 @@ export function DisplayPages({ label, children, summary, secondary, connected, w
   const page = pages[current]!
   const section = secondary && page.summary === undefined && pages.length > 1 &&
     (page.secondary === undefined ? 'Leaderboard' : page.primary === undefined ? 'Answers' : null)
-  function panel(content: ReactNode, offset: number | undefined, className: string) {
-    return <div className={className} inert={offset === undefined}>
+  function panel(content: ReactNode, offset: number | undefined, className: string, shift = 0) {
+    return <div className={className} inert={offset === undefined} style={shift ? { translate: `${shift}px` } : undefined}>
       <div data-flow="" className={styles.flow} style={{ transform: `translateX(-${(offset ?? 0) * 100}%)` }}>
         {content}
       </div>
@@ -102,8 +113,8 @@ export function DisplayPages({ label, children, summary, secondary, connected, w
   return (
     <div className={styles.pages} ref={root} data-wide={wide}>
       {panel(summary, pages[0]?.summary === undefined ? 0 : page.summary, styles.summary)}
-      {panel(children, page.primary, styles.primary)}
-      {secondary && panel(secondary, page.secondary, styles.secondary)}
+      {panel(children, page.primary, styles.primary, page.primaryShift)}
+      {secondary && panel(secondary, page.secondary, styles.secondary, page.secondaryShift)}
       <div className={styles.controls} role="group" aria-label={`${label} pages`}>
         <span>{section && `${section} · `}Page {current + 1} of {pages.length}</span>
         <Button variant="ghost" aria-label={`Previous ${label} page`} onClick={() => setIndex((current + pages.length - 1) % pages.length)}>Previous</Button>

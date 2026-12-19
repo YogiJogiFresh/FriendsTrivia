@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { useRoomWatch } from '../data/hooks'
 import type { GameState } from '../data/types'
 import { DisplayPage } from './DisplayPage'
+import { RoundResults } from '../components/leaderboard/RoundResults'
 
 vi.mock('../data/hooks', () => ({ useRoomWatch: vi.fn() }))
 vi.mock('react-router-dom', () => ({ useParams: () => ({ roomCode: 'TEST' }) }))
@@ -24,6 +25,16 @@ beforeEach(() => {
 })
 
 afterEach(() => vi.unstubAllGlobals())
+
+it('removes redundant titles only on the shared results screens', () => {
+  for (const phase of ['LEADERBOARD', 'FINISHED'] as const) {
+    game.room.phase = phase
+    const html = render()
+    expect(html).not.toMatch(/>Final results<|<h2>Leaderboard<\/h2>/)
+    expect(html).toContain('aria-label="Leaderboard"')
+  }
+  expect(renderToStaticMarkup(<RoundResults entries={game.leaderboard} />)).toContain('<h2>Leaderboard</h2>')
+})
 
 it('shows the effective Speed Round duration without mounting the question', () => {
   game.room.phase = 'CLUE_READY'

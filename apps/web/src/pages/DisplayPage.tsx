@@ -664,7 +664,6 @@ export function DisplayPage() {
           <RoundResults entries={game.leaderboard} display={{
             connected: game.connection === 'connected',
             summary: <>
-              <span className={styles.categoryLabel}>Final results</span>
               <WinnerStrip game={game} />
               <Podium entries={game.leaderboard} />
             </>,
