@@ -112,7 +112,11 @@ coalesced/fenced answer-progress updates; only host/Display render live names.
 `lib\answerBreakdown.ts` derives eligible choice percentages and exact named text
 from settled results, while `components\leaderboard\RoundResults.tsx` renders them
 with the unchanged leaderboard on all three screens, only during LEADERBOARD.
-Display opts into choice bars in `RoundResults`; other callers retain tables.
+Display opts into choice bars and `components\common\DisplayPages.tsx` in
+`RoundResults`; other callers retain tables. Shared Display uses CSS columns
+and `lib\displayPages.ts` to page the lobby roster, reveals and results.
+`NicknameSchema` limits new player names and edits to 10 characters; stored
+snapshots retain support for older names.
 `components\answers\DisplayAnswerBubbles.tsx` overlays the fitted clue with
 pointer-transparent floating names, using `lib\bubbleMotion.ts` for bounded
 movement/collisions and measured crowding fallback. Existing public status and
@@ -126,7 +130,8 @@ without changing storage indexes, and Final settles equal closest distances.
 Explicit false keeps no-overbid scoring; Forced Player remains exact-match.
 `components\answers\PriceGuessDistribution.tsx` and `lib\priceGuessLayout.ts` show
 all real guesses on Display REVEAL only, with measured connected labels and a
-correct-price marker. The existing ordinary closest-three list remains below it.
+correct-price marker. Dense charts keep the markers and page grouped guesses
+by price. The existing ordinary closest-three list remains below it.
 Shared `price-slider.ts` resolves unusable legacy steps and min-relative increments.
 Web imports its pure `@friends-trivia/shared/price-slider` subpath to avoid pulling
 runtime schema evaluation into the gameplay bundle. Pack saves/imports validate

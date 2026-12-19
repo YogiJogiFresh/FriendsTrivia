@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify'
 import { TLSSocket } from 'node:tls'
 import { Server, type Socket } from 'socket.io'
-import { ClientEventSchemas } from '@friends-trivia/shared'
+import { ClientEventSchemas, NicknameSchema } from '@friends-trivia/shared'
 import { DomainError, type RoomRef } from './domain.js'
 import { createToken, hashToken, tokenMatches } from './ids.js'
 import type { GameEngine } from './game/engine.js'
@@ -338,12 +338,11 @@ export function registerSocketServer(app: FastifyInstance, rooms: RoomRepository
       handle(ack, async () => {
         enforceInterval('player:join', 1000)
         const room = (await requireRoom(payload.code))
-        const nickname = payload.nickname?.trim()
-        if (!nickname || nickname.length > 24)
-          throw new Error('Nickname must be 1-24 characters')
+        const nickname = NicknameSchema.safeParse(payload.nickname)
+        if (!nickname.success) throw new Error('Nickname must be 1-10 characters')
         return engine.runRoom(room.id, async () => {
           const current = (await rooms.getById(room.id))!
-          const joined = await rooms.join(current, nickname, payload.teamName, payload.avatarId)
+          const joined = await rooms.join(current, nickname.data, payload.teamName, payload.avatarId)
           const snapshot = await engine.publicSnapshot(current)
           engine.afterCommit(() => {
             if (!socket.connected) {
@@ -367,7 +366,7 @@ export function registerSocketServer(app: FastifyInstance, rooms: RoomRepository
       handle(ack, async () => {
         enforceInterval('player:update-profile', 250)
         const parsed = ClientEventSchemas['player:update-profile'].safeParse(payload)
-        if (!parsed.success) throw new Error('Use a nickname of 1-24 characters and a valid avatar')
+        if (!parsed.success) throw new Error('Use a nickname of 1-10 characters and a valid avatar')
         const room = await requireSocketRoom()
         if (socket.data.role !== 'player' || typeof playerId !== 'string' || playerId !== socket.data.playerId)
           throw new Error('Player authorization required')

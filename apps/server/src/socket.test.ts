@@ -102,6 +102,18 @@ async function disconnected(game: Awaited<ReturnType<typeof fixture>>, playerId:
 }
 
 describe('socket persistence acknowledgements', () => {
+  it('limits joins and profile changes to ten trimmed characters without truncating names', async () => {
+    const game = await fixture()
+    const code = game.room.code
+    const player = await game.client()
+    expect((await emit(await game.client(), 'player:join', { code, nickname: '12345678901' })).ok).toBe(false)
+    expect((await emit(player, 'player:join', { code, nickname: ' 1234567890 ' })).ok).toBe(true)
+    expect((await emit(player, 'player:update-profile', {
+      expectedRoomGeneration: game.room.ref.generation, nickname: 'abcdefghijk',
+    })).ok).toBe(false)
+    expect((await game.rooms.scores(game.room.id)).map(entry => entry.nickname)).toEqual(['1234567890'])
+  })
+
   it.each([false, true])('updates the same seat in a locked lobby and broadcasts it (cloud: %s)', async cloud => {
     const game = await fixture(cloud)
     const { code, ref } = game.room

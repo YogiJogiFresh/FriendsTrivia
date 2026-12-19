@@ -1,0 +1,94 @@
+.pages {
+  flex: 1 1 0;
+  min-height: 0;
+  min-width: 0;
+  width: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+
+.summary, .primary, .secondary {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-width: 0;
+  min-height: 0;
+  overflow: clip;
+}
+
+.pages [inert] {
+  visibility: hidden;
+}
+
+.pages:not([data-separate='true']) .summary {
+  grid-row: 1;
+}
+
+.pages[data-paired='true'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.pages[data-paired='true'] .primary { grid-column: 1; }
+.pages[data-paired='true'] .secondary { grid-column: 2; }
+
+.flow {
+  height: 100%;
+  columns: 24rem;
+  column-fill: auto;
+  column-gap: 0;
+  text-align: left;
+}
+
+.pages[data-wide='true'] .primary .flow {
+  columns: 34rem;
+}
+
+.pages[data-single='true'] .primary .flow {
+  columns: 1;
+}
+
+.pages[data-single='true'] .primary .flow > * {
+  max-width: var(--display-max-width);
+  margin-inline: auto;
+  min-height: 100%;
+  align-content: safe center;
+}
+
+.pages:not([data-separate='true']) .summary .flow {
+  columns: auto;
+  height: auto;
+}
+
+.flow > * {
+  margin-inline: var(--space-2);
+}
+
+.flow :is(li, tr, figure) {
+  break-inside: avoid;
+}
+
+.flow h2 {
+  font-size: var(--font-size-xl);
+  margin-block: 0 var(--space-2);
+  break-after: avoid;
+}
+
+.controls {
+  display: none;
+  grid-row: 3;
+  grid-column: 1 / -1;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.pages[data-controls='true'] .controls { display: flex; }
+
+.controls button {
+  min-height: 44px;
+  padding: var(--space-2);
+}

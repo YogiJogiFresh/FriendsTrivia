@@ -24,6 +24,8 @@ const HostCommandBase = {
   expectedStateVersion: z.number().int().nonnegative(),
 } as const
 
+export const NicknameSchema = z.string().trim().min(1).max(10)
+
 export const ClientEventSchemas = {
   'room:watch': z
     .object({
@@ -35,7 +37,7 @@ export const ClientEventSchemas = {
     .object({
       requestId: RequestIdSchema,
       roomCode: RoomCodeSchema,
-      nickname: z.string().trim().min(1).max(40),
+      nickname: NicknameSchema,
       avatarId: AvatarIdSchema.optional(),
       teamName: z.string().trim().min(1).max(30).optional(),
     })
@@ -44,7 +46,7 @@ export const ClientEventSchemas = {
     .object({
       requestId: z.string().regex(/^[A-Za-z0-9_-]{8,100}$/),
       expectedRoomGeneration: z.string().min(1).max(128),
-      nickname: z.string().trim().min(1).max(24),
+      nickname: NicknameSchema,
       avatarId: AvatarIdSchema.optional(),
     })
     .strict(),

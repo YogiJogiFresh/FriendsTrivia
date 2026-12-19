@@ -1,6 +1,7 @@
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import type { AnswerBreakdown, LeaderboardEntry } from '../../data/types'
 import { Leaderboard } from './Leaderboard'
+import { DisplayPages } from '../common/DisplayPages'
 import styles from './RoundResults.module.css'
 
 const choiceColors = [
@@ -9,16 +10,24 @@ const choiceColors = [
   '--color-danger', '--color-success', '--color-text',
 ]
 
-export function RoundResults({ entries, breakdown, choicePresentation = 'table' }: {
+// Repeat the player on continuation rows when an answer has many explicit line breaks.
+function answerRows(answer: string | null, paged: boolean) {
+  if (!paged || !answer) return [answer]
+  const lines = answer.split(/\r\n?|\n/)
+  const rows: string[] = []
+  for (let i = 0; i < lines.length; i += 6) rows.push(lines.slice(i, i + 6).join('\n'))
+  return rows
+}
+
+export function RoundResults({ entries, breakdown, display }: {
   entries: LeaderboardEntry[]
   breakdown?: AnswerBreakdown
-  choicePresentation?: 'table' | 'bars'
+  display?: { summary: ReactNode; connected: boolean }
 }) {
-  return (
-    <div className={styles.results}>
-      {breakdown ? <section className={styles.section} aria-label="Answer breakdown">
+  const answers = breakdown ? (
+      <section className={styles.section} aria-label="Answer breakdown">
         <h2>{breakdown.kind === 'multiple-choice' ? 'Answer choices' : 'Player answers'}</h2>
-        {breakdown.total === 0 ? <p>No eligible players for this clue.</p> : breakdown.kind === 'multiple-choice' ? choicePresentation === 'bars' ? (
+        {breakdown.total === 0 ? <p>No eligible players for this clue.</p> : breakdown.kind === 'multiple-choice' ? display ? (
           <ul className={styles.choiceBars} aria-label="Answer choice percentages and player counts">
             {breakdown.choices.map((choice, index) => <li key={index} className={styles.choiceRow}
               style={{ '--choice-color': index === breakdown.choices.length - 1
@@ -41,16 +50,25 @@ export function RoundResults({ entries, breakdown, choicePresentation = 'table' 
           </table>
         </> : <table className={[styles.table, styles.textAnswers].join(' ')}>
           <thead><tr><th scope="col">Player</th><th scope="col">Submitted answer</th></tr></thead>
-          <tbody>{breakdown.responses.map(response => <tr key={response.playerId}>
-            <th scope="row">{response.nickname}</th>
-            <td>{response.answer === null ? <em>No answer</em> : response.answer}</td>
-          </tr>)}</tbody>
+          <tbody>{breakdown.responses.map(response => answerRows(response.answer, !!display).map((answer, index) => (
+            <tr key={`${response.playerId}:${index}`}>
+              <th scope="row">{response.nickname}{index > 0 && ' (continued)'}</th>
+              <td>{answer === null ? <em>No answer</em> : answer}</td>
+            </tr>
+          )))}</tbody>
         </table>}
-      </section> : null}
-      <section className={styles.section} aria-label="Leaderboard">
-        <h2>Leaderboard</h2>
-        <Leaderboard entries={entries} />
       </section>
-    </div>
+  ) : null
+  const standings = (
+    <section className={styles.section} aria-label="Leaderboard">
+      <h2>Leaderboard</h2>
+      <Leaderboard entries={entries} paged={!!display} />
+    </section>
   )
+  if (display) return (
+    <DisplayPages label="results" {...display} secondary={answers}>
+      {standings}
+    </DisplayPages>
+  )
+  return <div className={styles.results}>{answers}{standings}</div>
 }

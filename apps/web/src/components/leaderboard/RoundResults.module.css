@@ -107,5 +107,19 @@
 
 .choiceCount {
   white-space: nowrap;
+}
+
+[data-flow] .section,
+[data-flow] .choiceBars {
+  display: block;
+}
+
+[data-flow] .choiceRow {
+  margin-bottom: var(--space-3);
+}
+
+[data-flow] .table :is(th, td) {
+  padding-block: var(--space-2);
+  text-align: left;
   text-align: right;
 }

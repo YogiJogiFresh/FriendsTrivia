@@ -86,7 +86,7 @@ even in team games. Other leaderboards retain their normal team presentation.
 After joining, players see their own dog doing **Happy Wiggle** until the game starts.
 In the lobby, tap **Edit profile** to change your nickname or dog, even if the host
 has locked new joins. **Save** updates both together without changing your team or
-seat. Nicknames must be unique and 1–24 characters long. A rename frees the old name
+seat. Nicknames must be unique and 1–10 characters long. A rename frees the old name
 immediately. **Cancel** or starting the game discards unsaved changes.
 
 On Shared Display, everyone tied for the largest positive clue gain celebrates on
@@ -118,8 +118,11 @@ At the leaderboard stage, host, Display and player screens show multiple-choice 
 percentages or each player's exact free-text response. Percentages include all currently eligible
 players, including disconnected seats, with **No answer** shown separately; whole-number rounding
 can make the total differ from 100%. Forced Player counts only the selected player. Team games
-still show individual responses beside the team leaderboard. Long results scroll manually;
-they sit beside the leaderboard on wide screens and stack on narrow screens.
+still show individual responses alongside team standings. Host and player screens
+scroll manually. Shared Display uses columns for the lobby roster, reveals and results.
+When they cannot fit, pages rotate every 10 seconds. Use **Previous**, **Pause** or
+**Next** to review them. Reduced motion starts with automatic paging paused.
+Standings and answers appear side by side when possible, otherwise on alternating pages.
 Display presents multiple-choice results as colored bars, with percentages inside and player
 counts to the right; **No answer** is neutral. Host/player statistics keep their table view.
 

@@ -7,10 +7,11 @@ export interface LeaderboardProps {
   entries: LeaderboardEntry[]
   highlightPlayerId?: string
   individual?: boolean
+  paged?: boolean
 }
 
 /** Ranked list view, used mid-game on the shared display and host controls. */
-export function Leaderboard({ entries, highlightPlayerId, individual = false }: LeaderboardProps) {
+export function Leaderboard({ entries, highlightPlayerId, individual = false, paged }: LeaderboardProps) {
   const teamMode = !individual && entries.some((entry) => entry.teamName)
   if (teamMode) {
     const teams = new Map<string, LeaderboardEntry[]>()
@@ -26,6 +27,20 @@ export function Leaderboard({ entries, highlightPlayerId, individual = false }: 
       }))
       .sort((left, right) => right.score - left.score || left.name.localeCompare(right.name))
 
+    if (paged) return (
+      <ol className={styles.list} aria-label="Team leaderboard">
+        {rankedTeams.flatMap((team, index) => team.members.map(entry => (
+          <li key={entry.playerId} className={styles.row}>
+            <span className={styles.rank}>{index + 1}</span>
+            <span className={styles.nickname}>
+              <strong>{team.name}</strong> · <Avatar id={entry.avatarId} /> {entry.nickname}
+            </span>
+            <span className={styles.score} aria-label={`Team score ${team.score}`}>{team.score.toLocaleString()}</span>
+            {typeof entry.delta === 'number' && <span className={styles.delta}>{entry.delta > 0 ? '+' : ''}{entry.delta}</span>}
+          </li>
+        )))}
+      </ol>
+    )
     return (
       <ol className={styles.list} aria-label="Team leaderboard">
         {rankedTeams.map((team, index) => (

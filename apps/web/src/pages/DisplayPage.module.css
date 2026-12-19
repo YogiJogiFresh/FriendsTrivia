@@ -66,8 +66,35 @@
   margin-inline: auto;
 }
 
+.resultsMain {
+  display: flex;
+  flex: 1 1 0;
+  min-height: 0;
+  padding: var(--space-3);
+}
+
+.reveal {
+  text-align: center;
+}
+
+.reveal > * {
+  margin: 0 auto var(--space-3);
+  break-inside: avoid;
+}
+
+.reveal .revealNotes,
+.reveal > section {
+  break-inside: auto;
+}
+
+.reveal .revealGif img {
+  max-width: 100%;
+}
+
 .clueGains {
-  width: min(100%, var(--display-max-width));
+  max-width: var(--display-max-width);
+  margin: 0 auto var(--space-3);
+  text-align: center;
 }
 
 .clueGains h2 {
@@ -103,6 +130,15 @@
 
 .clueGains strong {
   color: var(--color-amber);
+}
+
+[data-separate='true'] .clueGains ul {
+  display: block;
+}
+
+[data-separate='true'] .clueGains li {
+  margin: 0 var(--space-2) var(--space-2);
+  font-size: var(--font-size-lg);
 }
 
 .wagerLeaderboard {
@@ -209,7 +245,7 @@
   display: grid;
   grid-template-columns: minmax(16rem, 0.65fr) minmax(0, 1.35fr);
   gap: var(--space-4);
-  width: min(100%, 80rem);
+  width: 100%;
   margin-inline: auto;
   padding: var(--space-4);
   overflow: auto;
@@ -225,6 +261,15 @@
   overflow: auto;
   padding: var(--space-2);
   text-align: center;
+  --font-size-roomcode: clamp(2rem, 6vh, 4rem);
+}
+
+@media (max-height: 800px) {
+  .joinPanel svg { width: 22vh; height: 22vh; }
+  .lobbyLayout, .joinPanel, .lobbyDetails {
+    gap: var(--space-2);
+    padding: var(--space-2);
+  }
 }
 
 .lobbyDetails {
@@ -238,6 +283,18 @@
 .lobbyDetails > :first-child {
   flex: 0 1 21rem;
   max-height: 55%;
+}
+
+@media (min-width: 900px) and (max-height: 900px) {
+  .lobbyDetails > :first-child {
+    flex-basis: 14rem;
+  }
+
+  @media (min-width: 900px) and (max-width: 1240px) {
+    .lobbyLayout {
+      grid-template-columns: minmax(15rem, 30%) minmax(0, 1fr);
+    }
+  }
 }
 
 .lobbyDetails > :last-child {

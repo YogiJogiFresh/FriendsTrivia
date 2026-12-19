@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { isAvatarId } from '@friends-trivia/shared/avatars'
+import { NicknameSchema } from '@friends-trivia/shared'
 import type { DomainStore, LoadedRoom, RoomChange, RoomRef, RoomStore } from '../domain.js'
 import { DomainError } from '../domain.js'
 import type { GameSettings, PlayerRecord, PlayerScore, RoomRecord, RoomState } from '../game/types.js'
@@ -125,7 +126,7 @@ export class RoomRepository {
   }
   async updateProfile(room: RoomRecord, playerId: string, nickname: string, avatarId?: string): Promise<void> {
     nickname = nickname.trim()
-    if (!nickname || nickname.length > 24) throw new Error('Nickname must be 1-24 characters')
+    if (!NicknameSchema.safeParse(nickname).success) throw new Error('Nickname must be 1-10 characters')
     if (avatarId !== undefined && !isAvatarId(avatarId)) throw new Error('Choose a valid avatar')
     await this.runRoom(room.id, async () => {
       const current = this.current()

@@ -25,6 +25,7 @@ import {
   TutorialSlideshow,
 } from '../components'
 import { QuestionGif } from '../components/common/QuestionGif'
+import { DisplayPages } from '../components/common/DisplayPages'
 import { VictoryDog } from '../components/avatars/VictoryDog'
 import { DisplayLobbyRoster } from '../components/lobby/DisplayLobbyRoster'
 import { DisplayAnswerBubbles } from '../components/answers/DisplayAnswerBubbles'
@@ -65,6 +66,17 @@ function WinnerStrip({ game }: { game: GameState }) {
   )
 }
 
+function Reveal({ zoom, children, connected }: { zoom: number; children: ReactNode; connected: boolean }) {
+  if (zoom !== 1) return <FittedClue zoom={zoom}>{children}</FittedClue>
+  return (
+    <div className={styles.resultsMain}>
+      <DisplayPages label="reveal" connected={connected} wide>
+        <div className={styles.reveal}>{children}</div>
+      </DisplayPages>
+    </div>
+  )
+}
+
 function FittedClue({ zoom, children }: { zoom: number; children: ReactNode }) {
   const frameRef = useRef<HTMLDivElement>(null)
   const stageRef = useRef<HTMLDivElement>(null)
@@ -85,9 +97,9 @@ function FittedClue({ zoom, children }: { zoom: number; children: ReactNode }) {
       const scale = Math.min(1, width / naturalWidth, height / naturalHeight) * zoom
       const scaledWidth = naturalWidth * scale
       const scaledHeight = naturalHeight * scale
-      // Reserve scaled bounds, not the untransformed element's scroll footprint.
-      stage.style.width = `${Math.max(width, scaledWidth)}px`
-      stage.style.height = `${Math.max(height, scaledHeight)}px`
+      // Rounded client dimensions can toggle scrollbars every frame at fractional display scales.
+      stage.style.width = zoom > 1 && scaledWidth > width ? `${scaledWidth}px` : '100%'
+      stage.style.height = zoom > 1 && scaledHeight > height ? `${scaledHeight}px` : '100%'
       content.style.left = `${Math.max(0, (width - scaledWidth) / 2)}px`
       content.style.top = `${Math.max(0, (height - scaledHeight) / 2)}px`
       content.style.transform = `scale(${scale})`
@@ -408,9 +420,10 @@ export function DisplayPage() {
   const isQuestion = Boolean(currentClue) && (questionPhase ||
     (isPaused && questionContext.scope === questionScope && questionContext.active))
   const fittedView = gamePhase === 'BOARD' || isQuestion || (gamePhase === 'REVEAL' && Boolean(currentClue))
+  const fitShell = fittedView || ['CLUE_READY', 'LOBBY', 'FINAL_WAGER', 'LEADERBOARD', 'FINISHED'].includes(game.room.phase)
 
   return (
-    <div className={[styles.shell, fittedView || gamePhase === 'CLUE_READY' || gamePhase === 'LOBBY' || gamePhase === 'FINAL_WAGER' ? styles.fittedShell : ''].join(' ')}>
+    <div className={[styles.shell, fitShell ? styles.fittedShell : ''].join(' ')}>
       <audio ref={audioRef} preload="auto" aria-label="Trivia music clip" />
       <header className={styles.topBar}>
         <span className={styles.brand}>FriendsTrivia</span>
@@ -493,7 +506,7 @@ export function DisplayPage() {
           </div>
           <div className={styles.lobbyDetails}>
             <TutorialSlideshow />
-            <DisplayLobbyRoster players={game.players} />
+            <DisplayLobbyRoster players={game.players} connected={game.connection === 'connected'} />
           </div>
         </div>
       ) : null}
@@ -581,7 +594,7 @@ export function DisplayPage() {
       ) : null}
 
       {game.room.phase === 'REVEAL' && currentClue ? (
-        <FittedClue key={clueZoom.viewKey} zoom={zoomPercent / 100}>
+        <Reveal key={clueZoom.viewKey} zoom={zoomPercent / 100} connected={game.connection === 'connected'}>
           <span className={styles.categoryLabel}>Answer revealed</span>
           {currentClue.special ? (
             <div className={styles.specialBanner}>
@@ -609,7 +622,7 @@ export function DisplayPage() {
             </figure>
           ) : null}
           {currentClue.type === 'price-slider' ? (
-            <PriceGuessDistribution clue={currentClue} guesses={game.priceResults ?? []} />
+            <PriceGuessDistribution clue={currentClue} guesses={game.priceResults ?? []} paged={zoomPercent === 100} />
           ) : null}
           {currentClue.type === 'price-slider' &&
           !game.room.finalRound &&
@@ -636,22 +649,26 @@ export function DisplayPage() {
               </ol>
             </div>
           ) : null}
-        </FittedClue>
+        </Reveal>
       ) : null}
 
       {game.room.phase === 'LEADERBOARD' ? (
-        <div className={styles.main}>
-          <WinnerStrip game={game} />
-          <RoundResults entries={game.leaderboard} breakdown={game.answerBreakdown} choicePresentation="bars" />
+        <div className={styles.resultsMain}>
+          <RoundResults key={questionScope} entries={game.leaderboard} breakdown={game.answerBreakdown}
+            display={{ connected: game.connection === 'connected', summary: <WinnerStrip game={game} /> }} />
         </div>
       ) : null}
 
       {game.room.phase === 'FINISHED' ? (
-        <div className={styles.main}>
-          <span className={styles.categoryLabel}>Final results</span>
-          <WinnerStrip game={game} />
-          <Podium entries={game.leaderboard} />
-          <Leaderboard entries={game.leaderboard} />
+        <div className={styles.resultsMain}>
+          <RoundResults entries={game.leaderboard} display={{
+            connected: game.connection === 'connected',
+            summary: <>
+              <span className={styles.categoryLabel}>Final results</span>
+              <WinnerStrip game={game} />
+              <Podium entries={game.leaderboard} />
+            </>,
+          }} />
         </div>
       ) : null}
     </div>

@@ -16,6 +16,8 @@ it('accepts optional roster IDs, not image URLs or unknown picks', () => {
   const join = ClientEventSchemas['player:join']
   const player = { requestId: 'request-1', roomCode: 'ABCD', nickname: 'Alex' }
   expect(join.parse(player)).toEqual(player)
+  expect(join.parse({ ...player, nickname: ' 1234567890 ' }).nickname).toBe('1234567890')
+  expect(join.safeParse({ ...player, nickname: '12345678901' }).success).toBe(false)
   expect(join.parse({ ...player, avatarId: 'F1' }).avatarId).toBe('F1')
   for (const avatarId of ['I6', 'https://example.com/image', 'constructor', null, 1]) {
     expect(join.safeParse({ ...player, avatarId }).success).toBe(false)
@@ -27,7 +29,7 @@ it('accepts only the editable lobby fields and a valid command context', () => {
   const player = { requestId: 'request-1', expectedRoomGeneration: 'game', nickname: ' Alex ' }
   expect(edit.parse(player).nickname).toBe('Alex')
   expect(edit.parse({ ...player, avatarId: 'A1' }).avatarId).toBe('A1')
-  for (const patch of [{ nickname: ' ' }, { nickname: 'x'.repeat(25) }, { playerId: 'other' },
+  for (const patch of [{ nickname: ' ' }, { nickname: 'x'.repeat(11) }, { playerId: 'other' },
     { teamName: 'Blue' }, { avatarId: 'unknown' }, { expectedRoomGeneration: '' }]) {
     expect(edit.safeParse({ ...player, ...patch }).success).toBe(false)
   }

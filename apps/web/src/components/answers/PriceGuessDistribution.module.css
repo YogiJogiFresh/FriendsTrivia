@@ -13,6 +13,16 @@
 .chart {
   position: relative;
   width: 100%;
+  break-inside: avoid;
+}
+
+.guesses li {
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.guesses strong {
+  color: var(--color-teal);
 }
 
 .lines {

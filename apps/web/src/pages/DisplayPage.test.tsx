@@ -57,6 +57,28 @@ it('celebrates only positive clue winners, not Final wagers', () => {
   expect(render().match(/data-motion=/g)).toHaveLength(1)
   game.room.phase = 'FINAL_WAGER'
   expect(render()).not.toContain('/avatars/victory/')
+  expect(render()).toContain('Player 4')
+  expect(render()).not.toContain('Player 5')
+})
+
+it('keeps full team totals and individual answers in paged results', () => {
+  for (const entry of game.leaderboard) entry.teamName = 'Blue'
+  game.answerBreakdown = { kind: 'free-text', total: 16, responses: game.leaderboard.map(entry => ({
+    playerId: entry.playerId, nickname: entry.nickname, answer: entry.playerId === 'p15' ? null : 'Guess',
+  })) }
+  const html = render()
+  expect(html.match(/Team score 1600/g)).toHaveLength(16)
+  expect(html.match(/>Guess</g)).toHaveLength(15)
+  expect(html).toContain('No answer')
+})
+
+it('labels continuations of multiline answers with the same player', () => {
+  game.answerBreakdown = { kind: 'free-text', total: 1, responses: [
+    { playerId: 'p0', nickname: 'Jamie', answer: 'one\ntwo\nthree\nfour\nfive\nsix\nseven' },
+  ] }
+  const html = render()
+  expect(html).toContain('Jamie (continued)')
+  expect(html).toContain('seven')
 })
 
 it('puts every tied champion above the podium, including name-only seats', () => {

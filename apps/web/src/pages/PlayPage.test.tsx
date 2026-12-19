@@ -60,6 +60,7 @@ it('opts out of browser suggestions on the join form and nickname field', () => 
   expect(html).toMatch(/<form\b[^>]*autocomplete="off"/i)
   const nickname = html.match(/<input\b[^>]*placeholder="e\.g\. Jamie"[^>]*>/)?.[0]
   expect(nickname).toMatch(/autocomplete="off"/i)
+  expect(nickname).toMatch(/maxlength="10"/i)
   expect(nickname).toMatch(/autocorrect="off"/i)
   expect(nickname).toMatch(/spellcheck="false"/i)
 })

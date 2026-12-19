@@ -32,7 +32,7 @@ function NicknameField({ value, onChange, disabled, error }: {
 }) {
   return (
     <TextField label="Nickname" value={value} onChange={event => onChange(event.target.value)}
-      placeholder="e.g. Jamie" maxLength={24} disabled={disabled} autoFocus
+      placeholder="e.g. Jamie" maxLength={10} hint="Up to 10 characters" disabled={disabled} autoFocus
       autoComplete="off" autoCorrect="off" spellCheck={false} error={error} />
   )
 }

@@ -11,39 +11,31 @@
   box-shadow: var(--shadow-md);
 }
 
-.header {
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.header h2 {
+.card h2 {
   margin: 0;
   font-size: var(--font-size-xl);
 }
 
-.viewport {
-  min-height: 0;
-  overflow: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
+.card ul {
+  display: block;
 }
 
-.viewport:focus-visible {
-  outline: 2px solid var(--color-focus-ring);
-  outline-offset: 3px;
+.card [data-flow] {
+  column-width: 20rem;
 }
 
-.viewport li,
-.viewport li > span {
+.card li {
+  margin-bottom: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+}
+
+.card li,
+.card li > span {
   flex-wrap: wrap;
   max-width: 100%;
 }
 
-.viewport li > span > span {
+.card li > span > span {
   min-width: 0;
   max-width: 100%;
   white-space: normal;
