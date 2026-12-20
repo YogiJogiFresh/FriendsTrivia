@@ -9,7 +9,7 @@ interface Props {
   summary?: ReactNode
   secondary?: ReactNode
   connected: boolean
-  wide?: boolean
+  reveal?: 'standard' | 'price'
   centerStandings?: boolean
 }
 
@@ -22,7 +22,7 @@ function unusedWidth(flow: HTMLElement) {
   return Math.max(0, pageCount(flow) * frame.width - columns.length * columnWidth)
 }
 
-export function DisplayPages({ label, children, summary, secondary, connected, wide, centerStandings }: Props) {
+export function DisplayPages({ label, children, summary, secondary, connected, reveal, centerStandings }: Props) {
   const root = useRef<HTMLDivElement>(null)
   const [pages, setPages] = useState(() => displayPages(0, 1, secondary ? 1 : 0, !!secondary))
   const [index, setIndex] = useState(0)
@@ -43,7 +43,7 @@ export function DisplayPages({ label, children, summary, secondary, connected, w
         element.dataset.paired = 'false'
         // Price labels already depend on chart width. Keep its column width
         // stable when the chart switches between connectors and a dense list.
-        if (wide && !main.querySelector('[data-price-header]')) {
+        if (reveal === 'standard') {
           element.dataset.single = 'true'
           element.dataset.single = String(pageCount(main) === 1)
         } else element.dataset.single = 'false'
@@ -78,7 +78,7 @@ export function DisplayPages({ label, children, summary, secondary, connected, w
       cancelAnimationFrame(frame)
       document.fonts?.removeEventListener('loadingdone', measure)
     }
-  }, [children, summary, secondary, wide, centerStandings])
+  }, [children, summary, secondary, reveal, centerStandings])
 
   useEffect(() => {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -111,7 +111,7 @@ export function DisplayPages({ label, children, summary, secondary, connected, w
     </div>
   }
   return (
-    <div className={styles.pages} ref={root} data-wide={wide}>
+    <div className={styles.pages} ref={root} data-reveal={reveal}>
       {panel(summary, pages[0]?.summary === undefined ? 0 : page.summary, styles.summary)}
       {panel(children, page.primary, styles.primary, page.primaryShift)}
       {secondary && panel(secondary, page.secondary, styles.secondary, page.secondaryShift)}

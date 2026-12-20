@@ -41,10 +41,11 @@
   text-align: left;
 }
 
-.pages[data-wide='true'] .primary .flow {
+.pages[data-reveal='standard'] .primary .flow {
   columns: 34rem;
 }
 
+.pages[data-reveal='price'] .primary .flow,
 .pages[data-single='true'] .primary .flow {
   columns: 1;
 }

@@ -1,6 +1,5 @@
 .distribution {
   width: 100%;
-  max-width: 60rem;
   margin-inline: auto;
   text-align: left;
 }
@@ -8,12 +7,19 @@
 .distribution h2 {
   margin: 0 0 var(--space-4);
   font-size: var(--font-size-xl);
+  text-align: center;
 }
 
 .chart {
   position: relative;
   width: 100%;
   break-inside: avoid;
+}
+
+.guesses {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  column-gap: var(--space-3);
 }
 
 .guesses li {

@@ -66,11 +66,13 @@ function WinnerStrip({ game }: { game: GameState }) {
   )
 }
 
-function Reveal({ zoom, children, connected }: { zoom: number; children: ReactNode; connected: boolean }) {
+function Reveal({ zoom, children, connected, price }: {
+  zoom: number; children: ReactNode; connected: boolean; price: boolean
+}) {
   if (zoom !== 1) return <FittedClue zoom={zoom}>{children}</FittedClue>
   return (
     <div className={styles.resultsMain}>
-      <DisplayPages label="reveal" connected={connected} wide>
+      <DisplayPages label="reveal" connected={connected} reveal={price ? 'price' : 'standard'}>
         <div className={styles.reveal}>{children}</div>
       </DisplayPages>
     </div>
@@ -594,7 +596,8 @@ export function DisplayPage() {
       ) : null}
 
       {game.room.phase === 'REVEAL' && currentClue ? (
-        <Reveal key={clueZoom.viewKey} zoom={zoomPercent / 100} connected={game.connection === 'connected'}>
+        <Reveal key={clueZoom.viewKey} zoom={zoomPercent / 100} connected={game.connection === 'connected'}
+          price={currentClue.type === 'price-slider'}>
           <span className={styles.categoryLabel}>Answer revealed</span>
           {currentClue.special ? (
             <div className={styles.specialBanner}>
