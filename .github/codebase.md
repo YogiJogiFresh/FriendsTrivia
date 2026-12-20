@@ -110,6 +110,13 @@ winners above the podium. `lib/victoryMotion.ts` picks a repeatable motion per
 result and player ID, independent of roster order. Display runs two cycles.
 Both surfaces freeze on disconnection and respect reduced motion.
 
+`components/avatars/Reactions.tsx` uses `public/avatars/reactions/<id>.webp`
+(four vertical 64px frames in shared `reactions` order). `usePlayerRoom` sends
+`player:reaction` after an accepted answer through Reveal. `socket.ts` checks
+the seat, submission, attempt and two-second cooldown before broadcasting
+`room:reaction`. Display's `useRoomReactions` listener in `useRoomWatch.ts`
+keeps up to eight stickers for one second, outside persisted game state.
+
 PlayPage keeps a line countdown outside scrolling clue content, with a deadline-derived
 player-local background tint that neutralizes during reconnect and clears on clue exit.
 Player question views omit GIFs; reveal GIFs and Display/editor GIF rendering are unchanged.

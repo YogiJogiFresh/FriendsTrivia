@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import type { ServerEventPayload } from '@friends-trivia/shared'
+import { reactionLifetimeMs } from '@friends-trivia/shared/avatars'
 import type { GameState } from '../types'
 import { emitWithAck, getSocket } from '../../lib/socketClient'
 import {
@@ -20,6 +22,34 @@ export interface RoomWatchResult {
   game: GameState | null
   loading: boolean
   error: string | null
+}
+
+type RoomReaction = ServerEventPayload<'room:reaction'>
+
+// The display mounts this listener only for the connected, current attempt.
+export function useRoomReactions(code: string, generation: string, clueId: string, attempt: number) {
+  const [active, setActive] = useState<Array<RoomReaction & { lane: number }>>([])
+  useEffect(() => {
+    const socket = getSocket()
+    const timers = new Map<string, ReturnType<typeof setTimeout>>()
+    let nextLane = 0
+    function receive(event: RoomReaction) {
+      if (!socket.connected || event.code !== code || event.roomGeneration !== generation ||
+        event.clueId !== clueId || event.attempt !== attempt || timers.has(event.id) || timers.size >= 8) return
+      const lane = nextLane++ % 8
+      timers.set(event.id, setTimeout(() => {
+        timers.delete(event.id)
+        setActive(previous => previous.filter(item => item.id !== event.id))
+      }, reactionLifetimeMs))
+      setActive(previous => [...previous, { ...event, lane }])
+    }
+    socket.on('room:reaction', receive)
+    return () => {
+      socket.off('room:reaction', receive)
+      for (const timer of timers.values()) clearTimeout(timer)
+    }
+  }, [code, generation, clueId, attempt])
+  return active
 }
 
 /**

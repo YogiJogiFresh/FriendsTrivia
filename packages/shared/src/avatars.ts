@@ -17,6 +17,15 @@ export const avatars = {
 
 export type AvatarId = keyof typeof avatars
 
+export const reactions = ['Smiling', 'Sad', 'Mad', 'Confused'] as const
+export type Reaction = typeof reactions[number]
+export const reactionCooldownMs = 2000
+export const reactionLifetimeMs = 1000
+
+export function reactionPhase(phase: string): boolean {
+  return ['ACCEPTING_ANSWERS', 'FINAL_QUESTION', 'ANSWERS_CLOSED', 'REVEAL'].includes(phase)
+}
+
 export function isAvatarId(value: unknown): value is AvatarId {
   return typeof value === 'string' && Object.hasOwn(avatars, value)
 }

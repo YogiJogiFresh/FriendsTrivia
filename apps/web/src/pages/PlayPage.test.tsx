@@ -31,7 +31,7 @@ beforeEach(() => {
     join: vi.fn(async () => {}), updateProfile: vi.fn(async () => {}),
     joining: false, joinError: null, reconnecting: false, reconnectError: null,
     retryReconnect: vi.fn(), recovery: null, requestRecovery: vi.fn(async () => {}),
-    answerSubmitted: false, answerScopeKey: 'attempt', submitAnswer: vi.fn(async () => {}),
+    answerSubmitted: false, answerScopeKey: 'attempt', submitAnswer: vi.fn(async () => {}), sendReaction: vi.fn(async () => {}),
     submitWager: vi.fn(async () => {}), submitSpecialVote: vi.fn(async () => {}), submitting: false, submitError: null,
   }
   vi.mocked(usePlayerRoom).mockReturnValue(room)
@@ -39,6 +39,24 @@ beforeEach(() => {
 })
 
 const render = () => renderToStaticMarkup(<PlayPage />)
+
+it('offers the seated dog only after acceptance and through reveal', () => {
+  game.players = [{ id: 'alex', nickname: 'Alex', avatarId: 'D5', score: 0, connected: true, teamName: null }]
+  expect(render()).not.toContain('aria-label="React"')
+  room.answerSubmitted = true
+  for (const phase of ['ACCEPTING_ANSWERS', 'FINAL_QUESTION', 'ANSWERS_CLOSED', 'REVEAL'] as const) {
+    game.room.phase = phase
+    const html = render()
+    expect(html.match(/src="\/avatars\/reactions\/D5.webp"/g)).toHaveLength(4)
+    expect(html).toMatch(/Smiling.*Sad.*Mad.*Confused/)
+  }
+  game.connection = 'reconnecting'
+  expect(render()).toMatch(/aria-label="React".*<button[^>]+disabled/)
+  for (const phase of ['PAUSED', 'LEADERBOARD', 'FINAL_WAGER'] as const) {
+    game.room.phase = phase
+    expect(render()).not.toContain('aria-label="React"')
+  }
+})
 
 it('shows the special stakes before answering or voting and retains ordinary ready copy', () => {
   game.room.phase = 'CLUE_READY'

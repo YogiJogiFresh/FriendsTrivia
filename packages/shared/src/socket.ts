@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { reactions } from './avatars.js'
 import {
   AnswerAcknowledgementSchema,
   AnswerPayloadSchema,
@@ -26,7 +27,18 @@ const HostCommandBase = {
 
 export const NicknameSchema = z.string().trim().min(1).max(10)
 
+const reactionFields = {
+  roomGeneration: EntityIdSchema,
+  clueId: EntityIdSchema,
+  attempt: z.number().int().nonnegative(),
+  reaction: z.enum(reactions),
+}
+
 export const ClientEventSchemas = {
+  'player:reaction': z.object({
+    ...reactionFields,
+    requestId: z.string().regex(/^[A-Za-z0-9_-]{8,100}$/),
+  }).strict(),
   'room:watch': z
     .object({
       roomCode: RoomCodeSchema,
@@ -158,6 +170,12 @@ export const SocketErrorSchema = z
   .strict()
 
 export const ServerEventSchemas = {
+  'room:reaction': z.object({
+    ...reactionFields,
+    code: RoomCodeSchema,
+    id: EntityIdSchema,
+    avatarId: AvatarIdSchema,
+  }).strict(),
   'room:snapshot': RoomPublicSnapshotSchema,
   'host:snapshot': HostRoomSnapshotSchema,
   'player:credentials': PlayerCredentialsSchema,

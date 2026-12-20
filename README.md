@@ -120,6 +120,10 @@ Host controls and Display show answered-player names in real time, without revea
 Status-only player IDs are public progress data; player screens do not display the live names.
 On Display, answered names float across the clue area, including over the question, GIF and timer.
 Each bubble shows the player's avatar and name after their answer is saved.
+From that point through Reveal, including the Final Question, players can tap
+**Smiling**, **Sad**, **Mad**, or **Confused** once every two seconds. Their dog
+rises from the bottom of Display and fades away in one second. Reduced motion
+keeps it still. Reactions do not affect scores or appear in game history.
 Deadlines and speed bonuses use server receipt time, not the phone's estimate.
 Bubbles bounce apart with a brief silent glow when they meet; controls remain clickable.
 Measured crowding switches to a compact static layout, without a fixed player-count cutoff.

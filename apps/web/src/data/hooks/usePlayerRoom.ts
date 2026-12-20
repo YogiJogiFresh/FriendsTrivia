@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { reactionPhase, type Reaction } from '@friends-trivia/shared/avatars'
 import type { GameState } from '../types'
 import { emitWithAck, getSocket, newRequestId, SocketAckError } from '../../lib/socketClient'
 import { clearPlayerIdentity, getPlayerIdentity, savePlayerIdentity } from '../../lib/roomStorage'
@@ -39,6 +40,7 @@ export interface PlayerRoomResult {
   requestRecovery: (nickname: string) => Promise<void>
   answerSubmitted: boolean
   answerScopeKey: string | null
+  sendReaction: (reaction: Reaction) => Promise<void>
   submitAnswer: (answer: string | number, eventTimeMs: number) => Promise<void>
   submitWager: (amount: number) => Promise<void>
   submitSpecialVote: (playerId: string) => Promise<void>
@@ -578,6 +580,15 @@ export function usePlayerRoom(roomCode: string): PlayerRoomResult {
     requestRecovery,
     answerSubmitted: hasAnswer(snapshot, answerReceipt),
     answerScopeKey: answerScope(snapshot),
+    async sendReaction(reaction) {
+      const current = latest.current
+      if (!getSocket().connected || !activePlayerIdRef.current || !current?.activeClue ||
+        !reactionPhase(current.phase) || answerScope(current) !== answerScope(snapshot) ||
+        !hasAnswer(current, receipt.current)) throw new Error('Reactions unavailable')
+      await emitWithAck('player:reaction', {
+        reaction, roomGeneration: current.roomGeneration, clueId: current.activeClue.id, attempt: current.attempt ?? 0,
+      })
+    },
     submitAnswer,
     submitWager,
     submitSpecialVote,

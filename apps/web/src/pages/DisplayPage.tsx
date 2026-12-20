@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useParams } from 'react-router-dom'
+import { reactionPhase } from '@friends-trivia/shared/avatars'
+import { DisplayReactions } from '../components/avatars/Reactions'
 import { useRoomWatch } from '../data/hooks'
 import { useCountdown } from '../data/hooks/useCountdown'
 import { getSocket } from '../lib/socketClient'
@@ -433,6 +435,9 @@ export function DisplayView({ roomCode, game, loading, error, preview = false }:
 
   return (
     <div className={[styles.shell, fitShell ? styles.fittedShell : ''].join(' ')}>
+      {!preview && game.connection === 'connected' && game.room.generation && currentClue && reactionPhase(game.room.phase) ?
+        <DisplayReactions key={questionScope} code={roomCode} generation={game.room.generation}
+          clueId={currentClue.id} attempt={game.room.attempt ?? 0} /> : null}
       {!preview && <audio ref={audioRef} preload="auto" aria-label="Trivia music clip" />}
       <header className={styles.topBar}>
         <span className={styles.brand}>FriendsTrivia</span>

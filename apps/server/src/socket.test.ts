@@ -84,7 +84,7 @@ async function fixture(cloud = false, admin = false, link = false) {
     expect(response.statusCode).toBe(200)
     return String(response.headers['set-cookie']).split(';')[0]!
   }
-  return { ...created, app, auth, unlock, engine, rooms, client, server, clueId: saved.categories[0]!.clues[0]!.id }
+  return { ...created, database, app, auth, unlock, engine, rooms, client, server, clueId: saved.categories[0]!.clues[0]!.id }
 }
 
 type Ack<T = { phase: string; stateVersion: number; receivedAt?: string }> = { ok: boolean; error?: string; code?: string; data?: T }
@@ -102,6 +102,71 @@ async function disconnected(game: Awaited<ReturnType<typeof fixture>>, playerId:
 }
 
 describe('socket persistence acknowledgements', () => {
+  it('allows simultaneous Final reactions after answers but not wagers or pause', async () => {
+    const game = await fixture()
+    game.database.prepare('UPDATE clues SET is_final = 1 WHERE id = ?').run(game.clueId)
+    const code = game.room.code
+    const display = await game.client()
+    await emit(display, 'room:watch', { code })
+    const received = vi.fn()
+    display.on('room:reaction', received)
+    const players = await Promise.all(['One', 'Two'].map(async nickname => {
+      const socket = await game.client()
+      const seat = (await emit<Joined>(socket, 'player:join', { code, nickname })).data!
+      return { socket, seat }
+    }))
+    let room = await game.engine.startFinalRound(await game.engine.startGame(game.room))
+    const react = (socket: Socket) => emit(socket, 'player:reaction', { roomGeneration: room.ref.generation,
+      clueId: game.clueId, attempt: room.state.attempt, reaction: 'Smiling' })
+    for (const { seat } of players) await game.engine.submitFinalWager(room, seat.playerId, 0)
+    expect((await react(players[0]!.socket)).ok).toBe(false)
+    room = await game.engine.startFinalQuestion(room)
+    for (const { seat } of players) await game.engine.submitAnswer(room, seat.playerId, 50)
+    room = await game.engine.pause(room)
+    expect((await react(players[0]!.socket)).ok).toBe(false)
+    room = await game.engine.resume(room)
+    room = await game.engine.reveal(await game.engine.closeAnswers(room))
+    const replies = await Promise.all(players.map(({ socket }) => react(socket)))
+    expect(replies.map(reply => reply.ok)).toEqual([true, true])
+    await vi.waitFor(() => expect(received).toHaveBeenCalledTimes(2))
+    expect(received).toHaveBeenCalledWith(expect.objectContaining({ avatarId: 'A2' }))
+  })
+
+  it.each([false, true])('limits reactions to answered seats through reveal (cloud: %s)', async cloud => {
+    const game = await fixture(cloud)
+    const first = await game.client(), second = await game.client(), display = await game.client()
+    const code = game.room.code
+    const seat = (await emit<Joined>(first, 'player:join', { code, nickname: 'One', avatarId: 'I5' })).data!
+    const other = (await emit<Joined>(second, 'player:join', { code, nickname: 'Two' })).data!
+    await emit(display, 'room:watch', { code })
+    const received = vi.fn()
+    display.on('room:reaction', received)
+    let room = await game.engine.selectClue(await game.engine.startGame(game.room), game.clueId)
+    const request = { roomGeneration: room.ref.generation, clueId: game.clueId, attempt: room.state.attempt, reaction: 'Mad' }
+    const react = (client: Socket, extra = {}) => emit(client, 'player:reaction', { ...request, ...extra })
+    expect((await react(first)).ok).toBe(false)
+    expect((await emit(first, 'player:answer', { answer: 0, expectedRoomGeneration: room.ref.generation,
+      expectedAttempt: room.state.attempt, expectedWindow: room.state.window })).ok).toBe(true)
+    for (const extra of [{ reaction: 'Other' }, { attempt: -1 }, { playerId: other.playerId }, { roomGeneration: 'old' }])
+      expect((await react(first, extra)).ok).toBe(false)
+    expect((await react(first)).ok).toBe(true)
+    await vi.waitFor(() => expect(received).toHaveBeenCalledWith({ ...request, code, avatarId: 'I5', id: expect.any(String) }))
+    expect((await react(first, { reaction: 'Sad' })).ok).toBe(false)
+    first.disconnect()
+    await disconnected(game, seat.playerId)
+    const back = await game.client()
+    const reconnect = { code, playerId: seat.playerId, reconnectToken: seat.reconnectToken }
+    expect((await emit(back, 'player:reconnect', reconnect)).ok).toBe(true)
+    expect((await react(back)).ok).toBe(false)
+    room = await game.engine.reveal(await game.engine.closeAnswers(room))
+    expect((await react(second)).ok).toBe(false)
+    await vi.waitFor(async () => expect((await react(back, { reaction: 'Confused' })).ok).toBe(true),
+      { timeout: 3000, interval: 200 })
+    await vi.waitFor(() => expect(received).toHaveBeenCalledTimes(2))
+    await game.engine.showLeaderboard(room)
+    expect((await react(back)).error).toBe('Reactions are closed')
+  })
+
   it('limits joins and profile changes to ten trimmed characters without truncating names', async () => {
     const game = await fixture()
     const code = game.room.code

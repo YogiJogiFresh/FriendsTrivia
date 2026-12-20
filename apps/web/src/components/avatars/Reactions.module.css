@@ -1,0 +1,65 @@
+.tray {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: min(100%, 480px);
+  margin-inline: auto;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  text-align: center;
+  font-size: var(--font-size-sm);
+}
+
+.tray > span {
+  grid-column: 1 / -1;
+  color: var(--color-text-muted);
+}
+
+.tray button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 4px 0;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface-raised);
+  color: inherit;
+  font: 600 clamp(.75rem, 3.4vw, .875rem) system-ui;
+  cursor: pointer;
+}
+
+.tray button:focus-visible {
+  outline: 2px solid var(--color-warning);
+  outline-offset: 2px;
+}
+
+.tray button:disabled {
+  cursor: default;
+  opacity: .65;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.overlay > div {
+  position: absolute;
+  bottom: 2vh;
+  transform: translateX(-50%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .overlay > div {
+    animation: rise linear both;
+  }
+}
+
+@keyframes rise {
+  from { transform: translate(-50%, 100%); opacity: 0; }
+  12%, 72% { opacity: 1; }
+  to { transform: translate(-50%, -36vh); opacity: 0; }
+}

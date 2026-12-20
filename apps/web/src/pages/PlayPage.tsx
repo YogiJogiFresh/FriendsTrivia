@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { reactionPhase } from '@friends-trivia/shared/avatars'
+import { ReactionTray } from '../components/avatars/Reactions'
 import { Avatar } from '../components/avatars/Avatar'
 import { VictoryDog } from '../components/avatars/VictoryDog'
 import { AvatarPicker } from '../components/avatars/AvatarPicker'
@@ -509,6 +511,9 @@ export function PlayerView({ game, playerId, live }: {
           </>
         ) : null}
       </main>
+      {seat && answerSubmitted && currentClue && canAnswerClue && reactionPhase(game.room.phase) ?
+        <ReactionTray key={answerScopeKey} avatarId={seat.avatarId}
+          send={connection === 'connected' && !live?.reconnecting ? live?.sendReaction : undefined} /> : null}
     </div>
   )
 }

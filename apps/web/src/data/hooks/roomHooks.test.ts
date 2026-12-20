@@ -53,7 +53,7 @@ vi.mock('./useConnectionStatus', () => ({ useConnectionStatus: () => 'connected'
 
 import { usePlayerRoom } from './usePlayerRoom'
 import { useHostRoom } from './useHostRoom'
-import { useRoomWatch } from './useRoomWatch'
+import { useRoomWatch, useRoomReactions } from './useRoomWatch'
 import { SocketAckError } from '../../lib/socketClient'
 import { ADMIN_LOCKED, ADMIN_UNLOCKED } from '../../lib/adminAuth'
 
@@ -112,6 +112,40 @@ describe('shared clue feedback', () => {
     answeredPlayerIds: [],
     answerProgress: { answered: 0, total: 1 },
   }
+  it('sends only for an accepted answer in the displayed attempt', async () => {
+    harness.emit.mockResolvedValue(active)
+    render(() => usePlayerRoom('ROOM')); await settle()
+    const phone = render(() => usePlayerRoom('ROOM'))
+    await expect(phone.sendReaction('Mad')).rejects.toThrow()
+    await phone.submitAnswer('answer', performance.now())
+    event('room:snapshot', { ...active, phase: 'REVEAL', snapshotSequence: 11 })
+    await phone.sendReaction('Sad')
+    expect(harness.emit).toHaveBeenLastCalledWith('player:reaction', {
+      reaction: 'Sad', roomGeneration: 'generation', clueId: 'clue', attempt: 1,
+    })
+    event('room:snapshot', { ...active, attempt: 2, snapshotSequence: 12 })
+    await expect(phone.sendReaction('Mad')).rejects.toThrow()
+  })
+
+  it('filters stale and duplicate reactions, bounds bursts and expires them after one second', () => {
+    vi.useFakeTimers()
+    const useReactions = () => useRoomReactions('ROOM', 'generation', 'clue', 1)
+    render(useReactions)
+    const next = { code: 'ROOM', roomGeneration: 'generation', clueId: 'clue', attempt: 1, id: 'one',
+      reaction: 'Sad', avatarId: 'D5' }
+    for (const stale of [{ code: 'ELSE' }, { roomGeneration: 'old' }, { attempt: 2 }, { clueId: 'old' }])
+      event('room:reaction', { ...next, ...stale })
+    expect(render(useReactions)).toHaveLength(0)
+    event('room:reaction', next)
+    event('room:reaction', next)
+    expect(render(useReactions)).toHaveLength(1)
+    for (let id = 0; id < 10; id++) event('room:reaction', { ...next, id: String(id) })
+    vi.advanceTimersByTime(999)
+    expect(render(useReactions)).toHaveLength(8)
+    vi.advanceTimersByTime(1)
+    expect(render(useReactions)).toHaveLength(0)
+  })
+
   it('maps the submit event onto the server clock without waiting for another sample', async () => {
     harness.emit.mockResolvedValue(active)
     const now = vi.spyOn(performance, 'now').mockReturnValue(100)

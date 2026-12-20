@@ -1,9 +1,10 @@
 import type { FastifyInstance } from 'fastify'
 import { TLSSocket } from 'node:tls'
 import { Server, type Socket } from 'socket.io'
-import { ClientEventSchemas, NicknameSchema } from '@friends-trivia/shared'
+import { ClientEventSchemas, NicknameSchema, type ServerEventPayload } from '@friends-trivia/shared'
+import { isAvatarId, reactionCooldownMs, reactionPhase } from '@friends-trivia/shared/avatars'
 import { DomainError, type RoomRef } from './domain.js'
-import { createToken, hashToken, tokenMatches } from './ids.js'
+import { createId, createToken, hashToken, tokenMatches } from './ids.js'
 import type { GameEngine } from './game/engine.js'
 import type { RoomRecord } from './game/types.js'
 import type { RoomRepository } from './repositories/rooms.js'
@@ -67,6 +68,7 @@ export function registerSocketServer(app: FastifyInstance, rooms: RoomRepository
   })
   let stopping = false
   const playerSockets = new Map<string, string>()
+  const reactionTimers = new Map<string, NodeJS.Timeout>()
   const seatKey = (ref: RoomRef, playerId: string) => `${ref.id}:${ref.generation}:${playerId}`
   interface RecoveryRequest {
     id: string; ref: RoomRef; playerId: string; nickname: string; teamName: string | null; score: number
@@ -146,7 +148,7 @@ export function registerSocketServer(app: FastifyInstance, rooms: RoomRepository
             clueId: snapshot.activeClue.id, attempt: snapshot.attempt,
           }, playerId)
         : undefined
-      return { ...snapshot, ownSubmission: submission ? {
+      return { ...snapshot, ownSubmission: submission?.answer != null ? {
         clueId: snapshot.activeClue!.id, attempt: snapshot.attempt, window: snapshot.window,
         roomGeneration: snapshot.roomGeneration,
       } : undefined }
@@ -269,6 +271,8 @@ export function registerSocketServer(app: FastifyInstance, rooms: RoomRepository
     for (const request of recoveryRequests.values()) clearTimeout(request.timer)
     recoveryRequests.clear()
     playerSockets.clear()
+    for (const timer of reactionTimers.values()) clearTimeout(timer)
+    reactionTimers.clear()
     engine.off('roomUpdated', broadcast)
     engine.off('hostUpdated', queueHostSnapshot)
     await new Promise<void>((resolve) => io.close(() => resolve()))
@@ -580,6 +584,35 @@ export function registerSocketServer(app: FastifyInstance, rooms: RoomRepository
         if (socket.data.role !== 'player') throw new Error('Player authorization required')
         return Date.now()
       }, false)
+    })
+    socket.on('player:reaction', (payload: { requestId?: string }, ack: Ack) => {
+      handle(ack, async () => {
+        const parsed = ClientEventSchemas['player:reaction'].safeParse(payload)
+        if (!parsed.success) throw new Error('Invalid reaction')
+        const { roomGeneration, clueId, attempt, reaction } = parsed.data
+        const room = await requireSocketRoom()
+        const playerId = socket.data.playerId
+        if (socket.data.role !== 'player' || typeof playerId !== 'string') throw new Error('Player authorization required')
+        if (room.ref.generation !== roomGeneration || room.state.activeClueId !== clueId ||
+          (room.state.attempt ?? 0) !== attempt || !reactionPhase(room.state.phase))
+          throw new Error('Reactions are closed')
+        const key = JSON.stringify([seatKey(room.ref, playerId), clueId, attempt])
+        if (reactionTimers.has(key)) throw new Error('Wait before reacting again')
+        const [player, submission] = await Promise.all([
+          rooms.store.loadPlayer(room.ref, playerId),
+          rooms.store.submissionForPlayer(room.ref, { clueId, attempt }, playerId),
+        ])
+        if (!player || player.kicked || !player.connected || liveOwner(room.ref, playerId) !== socket.id ||
+          submission?.answer == null) throw new Error('Submit an answer before reacting')
+        const event: ServerEventPayload<'room:reaction'> = {
+          id: createId(), code: room.code, roomGeneration, clueId, attempt, reaction,
+          avatarId: isAvatarId(player.avatarId) ? player.avatarId : 'A2',
+        }
+        engine.afterCommit(() => {
+          reactionTimers.set(key, setTimeout(() => reactionTimers.delete(key), reactionCooldownMs))
+          io.to(`room:${room.id}`).volatile.emit('room:reaction', event)
+        })
+      }, true, payload?.requestId)
     })
     socket.on('player:answer', (payload: {
       answer?: unknown
