@@ -29,6 +29,18 @@ npm start
 
 Open the URL printed by the server. Place local song clips in `content\songs`; song binaries are intentionally excluded from Git.
 
+## Host Tools preview
+
+Open **Host Tools → Preview** and choose a saved pack or draft. Switch between
+Shared Display and Player phone, pick a stage and clue, and try 1–30 simulated
+players (8 by default). **Playing as** switches seats. Incomplete clues are
+flagged. Use a resolution preset or edit the width and height (240–3840 CSS
+pixels each). **Fit** scales the screen down; **100%** lets you scroll at full size.
+
+Preview uses sample answers and scores, a fixed timer and no audio. It shows
+stage-appropriate GIFs without starting a room or saving changes. Use Pack
+editor's Board Preview instead for unsaved edits and manual song playback.
+
 ## Windows desktop app
 
 Build a standalone Windows installer:

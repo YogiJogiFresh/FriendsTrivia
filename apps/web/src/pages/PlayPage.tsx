@@ -95,15 +95,13 @@ export function PlayPage() {
   const location = useLocation()
   const initialNickname = (location.state as { nickname?: string } | null)?.nickname ?? ''
 
+  const live = usePlayerRoom(roomCode)
   const {
     game,
     loading,
     needsNickname,
     fatalError,
-    nickname,
-    playerId,
     join,
-    updateProfile,
     joining,
     joinError,
     reconnecting,
@@ -111,39 +109,11 @@ export function PlayPage() {
     retryReconnect,
     recovery,
     requestRecovery,
-    answerSubmitted,
-    answerScopeKey,
-    submitAnswer,
-    submitWager,
-    submitSpecialVote,
-    submitting,
-    submitError,
-  } = usePlayerRoom(roomCode)
+  } = live
 
   const [nicknameDraft, setNicknameDraft] = useState(initialNickname)
   const [teamDraft, setTeamDraft] = useState('')
   const [teamError, setTeamError] = useState<string | null>(null)
-  const [wagerDraft, setWagerDraft] = useState('0')
-  const [wagerError, setWagerError] = useState<string | null>(null)
-
-  const currentClue = game?.clues.find((clue) => clue.id === game.currentClueId) ?? null
-  const secondsRemaining = useCountdown(
-    game?.room.phase === 'ANSWERS_CLOSED' ? undefined : game?.room.deadline,
-    game?.room.phase === 'ANSWERS_CLOSED' ? 0 : game?.room.pausedSeconds ?? currentClue?.timerSeconds ?? 0,
-  )
-  const seat = game?.players.find((player) => player.id === playerId)
-  const ownScore = seat?.score ?? 0
-  const maxWager = Math.max(0, ownScore)
-  const wagerLocked = Boolean(playerId && game?.wageredPlayerIds.includes(playerId))
-  const specialVoteLocked = Boolean(
-    playerId && game?.room.specialVotedPlayerIds.includes(playerId),
-  )
-  const answering = game?.room.phase === 'ACCEPTING_ANSWERS' || game?.room.phase === 'FINAL_QUESTION'
-  const canAnswerClue = currentClue?.special !== 'forced_player' || game?.room.forcedPlayerId === playerId
-  const actionView = Boolean(game && !needsNickname && (answering || game.room.phase === 'FINAL_WAGER'))
-  const forcedPlayer = game?.players.find(
-    ({ id }) => id === game.room.forcedPlayerId,
-  )
 
   if (fatalError) {
     return (
@@ -255,6 +225,33 @@ export function PlayPage() {
     )
   }
 
+  return <PlayerView game={game} playerId={live.playerId} live={live} />
+}
+
+export function PlayerView({ game, playerId, live }: {
+  game: NonNullable<ReturnType<typeof usePlayerRoom>['game']>
+  playerId: string | null
+  live?: ReturnType<typeof usePlayerRoom>
+}) {
+  const [wagerDraft, setWagerDraft] = useState('0')
+  const [wagerError, setWagerError] = useState<string | null>(null)
+  const currentClue = game.clues.find(clue => clue.id === game.currentClueId)
+  const secondsRemaining = useCountdown(
+    game.room.phase === 'ANSWERS_CLOSED' ? undefined : game.room.deadline,
+    game.room.phase === 'ANSWERS_CLOSED' ? 0 : game.room.pausedSeconds ?? currentClue?.timerSeconds ?? 0,
+  )
+  const seat = game.players.find(player => player.id === playerId)
+  const nickname = live ? live.nickname : seat?.nickname
+  const answerSubmitted = live ? live.answerSubmitted : Boolean(seat?.hasAnsweredCurrentClue)
+  const { answerScopeKey, reconnectError, retryReconnect, submitError, submitting } = live ?? {}
+  const ownScore = seat?.score ?? 0
+  const maxWager = Math.max(0, ownScore)
+  const wagerLocked = Boolean(playerId && game.wageredPlayerIds.includes(playerId))
+  const specialVoteLocked = Boolean(playerId && game.room.specialVotedPlayerIds.includes(playerId))
+  const answering = game.room.phase === 'ACCEPTING_ANSWERS' || game.room.phase === 'FINAL_QUESTION'
+  const canAnswerClue = currentClue?.special !== 'forced_player' || game.room.forcedPlayerId === playerId
+  const actionView = answering || game.room.phase === 'FINAL_WAGER'
+  const forcedPlayer = game.players.find(({ id }) => id === game.room.forcedPlayerId)
   const connection = game.connection
   const isPaused = game.room.phase === 'PAUSED'
   const showCountdown = answering && currentClue
@@ -265,12 +262,13 @@ export function PlayPage() {
     '--countdown-color': timeRatio <= 0.2 ? 'var(--color-danger)' : 'var(--color-warning)',
   } as CSSProperties : undefined
 
-  function handleAnswerSubmit(submission: AnswerSubmission) {
-    return submitAnswer(submission.answer, submission.eventTimeMs)
+  async function handleAnswerSubmit(submission: AnswerSubmission) {
+    return live?.submitAnswer(submission.answer, submission.eventTimeMs)
   }
 
   async function handleWagerSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (!live) return
     const amount = Number(wagerDraft)
     if (!Number.isSafeInteger(amount) || amount < 0 || amount > maxWager) {
       setWagerError(`Enter a whole number from 0 to ${maxWager}.`)
@@ -278,7 +276,7 @@ export function PlayPage() {
     }
     setWagerError(null)
     try {
-      await submitWager(amount)
+      await live.submitWager(amount)
     } catch (error) {
       setWagerError(error instanceof Error ? error.message : 'Could not submit your wager.')
     }
@@ -337,8 +335,9 @@ export function PlayPage() {
               paused={connection !== 'connected'} />
             <h1>You&apos;re in!</h1>
             <p>Waiting for the host to start the game…</p>
-            {seat && <LobbyProfile key={`${game.room.code}:${game.room.generation}:${seat.id}`}
-              seat={seat} connected={connection === 'connected' && seat.connected} updateProfile={updateProfile} />}
+            {seat && (live ? <LobbyProfile key={`${game.room.code}:${game.room.generation}:${seat.id}`}
+              seat={seat} connected={connection === 'connected' && seat.connected} updateProfile={live.updateProfile} />
+              : <Button variant="secondary" disabled>Edit profile</Button>)}
             <RosterList players={game.players} />
           </div>
         ) : null}
@@ -378,12 +377,13 @@ export function PlayPage() {
                   max={maxWager}
                   step={1}
                   value={wagerDraft}
+                  disabled={!live}
                   onChange={(event) => setWagerDraft(event.target.value)}
                   error={wagerError ?? undefined}
                 />
                 </div>
                 <div className={styles.wagerActions}>
-                <Button type="submit" variant="primary" size="lg" fullWidth disabled={submitting || connection !== 'connected'}>
+                <Button type="submit" variant="primary" size="lg" fullWidth disabled={!live || submitting || connection !== 'connected'}>
                   Lock wager
                 </Button>
                 </div>
@@ -411,8 +411,8 @@ export function PlayPage() {
                       key={player.id}
                       variant="secondary"
                       size="lg"
-                      disabled={submitting || connection !== 'connected'}
-                      onClick={() => void submitSpecialVote(player.id).catch(() => undefined)}
+                      disabled={!live || submitting || connection !== 'connected'}
+                      onClick={() => void live?.submitSpecialVote(player.id).catch(() => undefined)}
                     >
                       {player.nickname}
                     </Button>
@@ -431,7 +431,7 @@ export function PlayPage() {
             <AnswerPanel
               key={answerScopeKey}
               clue={currentClue}
-              disabled={connection !== 'connected' || isPaused || answerSubmitted || submitting}
+              disabled={!live || connection !== 'connected' || isPaused || answerSubmitted || submitting}
               submitted={answerSubmitted}
               onSubmit={handleAnswerSubmit}
             >

@@ -8,6 +8,7 @@ import styles from './HostLayout.module.css'
 const tabs = [
   { to: '/host', label: 'Overview', end: true },
   { to: '/host/editor', label: 'Pack editor', end: false },
+  { to: '/host/preview', label: 'Preview', end: false },
 ]
 
 /** Shared chrome for the host tools: overview, pack editor, and (contextually) a live room. */
@@ -162,7 +163,7 @@ export function HostLayout() {
                 {busy ? 'Locking...' : 'Lock host tools'}
               </Button>}
             </div>
-            <Outlet />
+            <Outlet context={session?.unlocked} />
           </div>
         )}
       </div>

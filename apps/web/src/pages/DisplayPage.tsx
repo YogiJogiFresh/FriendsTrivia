@@ -139,7 +139,12 @@ function FittedClue({ zoom, children }: { zoom: number; children: ReactNode }) {
  */
 export function DisplayPage() {
   const { roomCode = '----' } = useParams<{ roomCode: string }>()
-  const { game, loading, error } = useRoomWatch(roomCode)
+  const room = useRoomWatch(roomCode)
+  return <DisplayView roomCode={roomCode} {...room} />
+}
+
+export function DisplayView({ roomCode, game, loading, error, preview = false }:
+  ReturnType<typeof useRoomWatch> & { roomCode: string; preview?: boolean }) {
   const currentClue = game?.clues.find((clue) => clue.id === game.currentClueId) ?? null
   const currentClueId = currentClue?.id
   const currentMediaUrl = currentClue?.mediaUrl
@@ -157,7 +162,7 @@ export function DisplayPage() {
   useLayoutEffect(() => { phaseRef.current = gamePhase }, [gamePhase])
   const revealAudio = gamePhase === 'REVEAL'
   const revealMediaActive = revealAudio || (gamePhase === 'LEADERBOARD' && !game?.room.finalRound)
-  const isLinkAudio = Boolean(currentClue?.link) && !revealMediaActive
+  const isLinkAudio = !preview && Boolean(currentClue?.link) && !revealMediaActive
   const playlist = completeLinkPlaylist(isLinkAudio ? currentClue?.link?.mediaUrls : undefined)
   const playlistKey = JSON.stringify(playlist ?? null)
   const activeMediaUrl = revealMediaActive ? currentRevealMediaUrl : isLinkAudio ? playlist?.[0] : currentMediaUrl
@@ -193,12 +198,13 @@ export function DisplayPage() {
     : setClueZoom({ viewKey, percent })
 
   useEffect(() => {
+    if (preview) return
     function updateFullscreenState() {
       setIsFullscreen(Boolean(document.fullscreenElement))
     }
     document.addEventListener('fullscreenchange', updateFullscreenState)
     return () => document.removeEventListener('fullscreenchange', updateFullscreenState)
-  }, [])
+  }, [preview])
 
   const getPlayback = useCallback(() => {
     const audio = audioRef.current
@@ -318,6 +324,7 @@ export function DisplayPage() {
   }, [])
 
   useEffect(() => {
+    if (preview) return
     const socket = getSocket()
     function replay(payload: { clueId?: string }) {
       if (payload.clueId !== currentClueId ||
@@ -328,7 +335,7 @@ export function DisplayPage() {
     return () => {
       socket.off('media:replay', replay)
     }
-  }, [currentClueId, gamePhase, getPlayback, isLinkAudio])
+  }, [currentClueId, gamePhase, getPlayback, isLinkAudio, preview])
 
   async function startAudio() {
     const audio = audioRef.current
@@ -426,7 +433,7 @@ export function DisplayPage() {
 
   return (
     <div className={[styles.shell, fitShell ? styles.fittedShell : ''].join(' ')}>
-      <audio ref={audioRef} preload="auto" aria-label="Trivia music clip" />
+      {!preview && <audio ref={audioRef} preload="auto" aria-label="Trivia music clip" />}
       <header className={styles.topBar}>
         <span className={styles.brand}>FriendsTrivia</span>
         <div className={styles.topBarRight}>
@@ -440,13 +447,13 @@ export function DisplayPage() {
           ) : null}
           <ConnectionStatusPill status={game.connection} />
           {game.room.phase !== 'LOBBY' && !isFullscreen && !audioError ? (
-            <Button variant="primary" onClick={() => void prepareDisplay()}>
+            <Button variant="primary" disabled={preview} onClick={() => void prepareDisplay()}>
               Prepare display
             </Button>
           ) : game.room.phase !== 'LOBBY' &&
             game.room.phase !== 'PAUSED' &&
             (!audioReady || audioError) ? (
-            <Button variant="primary" onClick={() => void enableAudio()}>
+            <Button variant="primary" disabled={preview} onClick={() => void enableAudio()}>
               Play audio
             </Button>
           ) : null}
@@ -494,6 +501,7 @@ export function DisplayPage() {
             />
             <Button
               variant={audioReady ? 'secondary' : 'primary'}
+              disabled={preview}
               size="lg"
               onClick={() => void prepareDisplay()}
             >

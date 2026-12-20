@@ -12,6 +12,12 @@ passphrase gate; media, GIF configuration, and history APIs remain public.
 Local/desktop hosting remains password-free. Room host tokens and player reconnect
 credentials remain separate capabilities from the cloud admin unlock.
 
+`/host/preview` (`HostPreviewPage.tsx`) reads saved packs behind HostLayout.
+`lib/hostPreview.ts` projects simulated stages through the snapshot mappers.
+The same-origin `/preview-screen` frame receives only that view model, renders
+DisplayView or PlayerView without live room hooks, and reads no pack itself.
+This is separate from the editor's unsaved Board Preview.
+
 ## Repository layout
 
 ```text
