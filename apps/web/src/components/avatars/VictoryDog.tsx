@@ -1,5 +1,6 @@
 import { isAvatarId } from '@friends-trivia/shared/avatars'
 import type { VictoryMotion } from '../../lib/victoryMotion'
+import { AvatarSprite } from './Avatar'
 import styles from './VictoryDog.module.css'
 
 export function VictoryDog({ id, motion, paused, loop = false, size }: {
@@ -10,8 +11,7 @@ export function VictoryDog({ id, motion, paused, loop = false, size }: {
   size: string
 }) {
   if (!isAvatarId(id)) return null
-  return <span aria-hidden="true" className={styles.dog} data-motion={motion} style={{
-    width: size, height: size, backgroundImage: `url(/avatars/victory/${id}.webp)`,
+  return <AvatarSprite size={size} src={`/avatars/victory/${id}.webp`} motion={motion} className={styles.dog} style={{
     animationIterationCount: loop ? 'infinite' : 2,
     animationPlayState: paused ? 'paused' : 'running',
   }} />

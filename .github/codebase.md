@@ -90,6 +90,10 @@ Active player answer/wager layouts keep actions outside their scrollable content
 `public/avatars` WebP strips (rest, blink, tongue). Fresh joins send an optional
 `avatarId`; RoomRepository validates it and SQLite/Cosmos retain it on the seat
 and active scores. Live views use the roster and leaderboard snapshot mappings.
+`AvatarSprite` reserves space with a pixel paw until the image loads. The picker
+uses `components/avatars/picker.webp` for unselected dogs: concatenate the
+64x64 top frames horizontally in sorted avatar ID order (WebP quality 90).
+Regenerate it whenever portraits or roster membership change.
 Older seats without a dog remain name-only unless they choose one. In LOBBY,
 `PlayPage` and `usePlayerRoom` send `player:update-profile` for the connected
 player's own seat. `RoomRepository` serializes edits with game start, independent

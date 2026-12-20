@@ -1,14 +1,10 @@
-.dog {
-  display: inline-block;
-  flex: none;
-  image-rendering: pixelated;
-  background-size: 300% 5100%;
-  background-repeat: no-repeat;
-  pointer-events: none;
+.dog[data-motion] {
+  width: 300%;
+  max-width: none;
 }
 
-.dog[data-motion='flip'] { background-position-x: 50%; }
-.dog[data-motion='wiggle'] { background-position-x: 100%; }
+.dog[data-motion='flip'] { left: -100%; }
+.dog[data-motion='wiggle'] { left: -200%; }
 
 @media (prefers-reduced-motion: no-preference) {
   .dog {
@@ -18,6 +14,6 @@
 
 /* Each column has 50 frames at 60ms, then a seated pose for the rest of the loop. */
 @keyframes celebrate {
-  from { background-position-y: 0%; }
-  62.5%, 100% { background-position-y: 100%; }
+  from { object-position: center top; }
+  62.5%, 100% { object-position: center bottom; }
 }

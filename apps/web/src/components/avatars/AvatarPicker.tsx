@@ -1,10 +1,11 @@
 import { useRef, useState } from 'react'
 import { avatars, isAvatarId, type AvatarId } from '@friends-trivia/shared/avatars'
 import { Button } from '../common'
-import { Avatar } from './Avatar'
+import { Avatar, AvatarSprite } from './Avatar'
+import previews from './picker.webp'
 import styles from './AvatarPicker.module.css'
 
-const ids = Object.keys(avatars) as AvatarId[]
+const ids = Object.keys(avatars).sort() as AvatarId[]
 
 export function AvatarPicker({ disabled, initialAvatarId }: { disabled: boolean; initialAvatarId?: string | null }) {
   const [selected, setSelected] = useState(() => initialAvatarId === undefined
@@ -12,12 +13,13 @@ export function AvatarPicker({ disabled, initialAvatarId }: { disabled: boolean;
     : isAvatarId(initialAvatarId) ? initialAvatarId : undefined)
   const dialog = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
+  const [previewFailed, setPreviewFailed] = useState(false)
   const label = selected ? avatars[selected] : 'No avatar'
 
   return (
     <div className={styles.choice}>
       {selected && <input type="hidden" name="avatarId" value={selected} />}
-      <Avatar id={selected} size="3.5rem" />
+      <Avatar id={selected} size="3.5rem" eager />
       <strong>{label}</strong>
       <Button variant="secondary" disabled={disabled} aria-haspopup="dialog" aria-label="Change avatar"
         onClick={() => {
@@ -32,15 +34,18 @@ export function AvatarPicker({ disabled, initialAvatarId }: { disabled: boolean;
           </div>
           <Button variant="ghost" onClick={() => dialog.current?.close()}>Cancel</Button>
         </div>
-        <div className={styles.grid}>
-          {open && ids.map(id => (
+        <div className={styles.grid} onError={event => {
+          if (event.target instanceof HTMLImageElement && event.target.getAttribute('src') === previews) setPreviewFailed(true)
+        }}>
+          {open && ids.map((id, index) => (
             <button key={id} type="button" aria-label={avatars[id]} title={avatars[id]}
               aria-pressed={selected === id} autoFocus={selected === id} disabled={disabled}
               onClick={() => {
                 setSelected(id)
                 dialog.current?.close()
               }}>
-              <Avatar id={id} size="100%" still={selected !== id} />
+              {selected === id || previewFailed ? <Avatar id={id} size="100%" eager={selected === id} still={selected !== id} /> :
+                <AvatarSprite id={id} src={previews} size="100%" style={{ objectPosition: `${index * 100 / (ids.length - 1)}% center` }} />}
               {selected === id && <span aria-hidden="true">&#10003;</span>}
             </button>
           ))}
