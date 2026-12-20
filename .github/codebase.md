@@ -122,7 +122,7 @@ coalesced/fenced answer-progress updates; only host/Display render live names.
 `usePlayerRoom` samples `player:clock` to translate submit events into optional
 `tappedAtMs` estimates on `player:answer`. The engine stores a bounded display
 time alongside receipt time in SQLite and Cosmos. Live IDs sort by that time,
-then receipt and player ID. Display bubbles show ordinals without moving slots.
+then receipt and player ID. Display bubbles show avatars and names without ordinals.
 During a timed clue, an authoritative snapshot seeds a revision-checked list
 of answer times. Post-commit updates can publish progress independently of
 the queued host read. A stale or absent list falls back to a snapshot read.

@@ -190,10 +190,8 @@ export function DisplayAnswerBubbles({ players, connected, progress, scope, paus
         <div className={styles.question}>{children}</div>
         <ul ref={list} className={styles.roster} aria-label="Players who answered">
           {ordered.map(player => <li key={player.id} className={styles.slot}
-            aria-hidden={!player.hasAnsweredCurrentClue} data-answered={Boolean(player.hasAnsweredCurrentClue)}
-            aria-label={player.answerOrder ? `${player.nickname}, answer number ${player.answerOrder}` : undefined}>
+            aria-hidden={!player.hasAnsweredCurrentClue} data-answered={Boolean(player.hasAnsweredCurrentClue)}>
             <span className={styles.bubble} data-bubble={player.id}>
-              <span className={styles.order}>{player.answerOrder ? `#${player.answerOrder}` : null}</span>
               <Avatar id={player.avatarId} size="1.35em" paused={frozen || !player.hasAnsweredCurrentClue} /> {player.nickname}
             </span>
           </li>)}

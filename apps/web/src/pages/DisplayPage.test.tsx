@@ -36,6 +36,18 @@ it('removes redundant titles only on the shared results screens', () => {
   expect(renderToStaticMarkup(<RoundResults entries={game.leaderboard} />)).toContain('<h2>Leaderboard</h2>')
 })
 
+it('shows the answering player without a visible or spoken submission number', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: true }))
+  game.room.phase = 'ACCEPTING_ANSWERS'
+  game.players = [{ id: 'alex', nickname: 'Alex', connected: true, teamName: null,
+    score: 0, hasAnsweredCurrentClue: true, answerOrder: 1 }]
+  game.clues = [{ id: 'clue', categoryId: 'cat', type: 'music-free-text', used: false,
+    value: 400, prompt: 'Question', timerSeconds: 30 }]
+  const html = render()
+  expect(html).toContain('Alex')
+  expect(html).not.toMatch(/#1\b|answer number 1/)
+})
+
 it('shows the effective Speed Round duration without mounting the question', () => {
   game.room.phase = 'CLUE_READY'
   game.room.finalRound = false
