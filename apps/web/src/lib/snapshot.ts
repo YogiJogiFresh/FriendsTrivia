@@ -287,7 +287,7 @@ export function scoreDeltasFromSnapshot(
 
 export function playersFromSnapshot(snapshot: Pick<RawSnapshot, 'players' | 'submissions' | 'answeredPlayerIds'>): Player[] {
   const answeredIds = snapshot.answeredPlayerIds ?? snapshot.submissions?.map((submission) => submission.playerId)
-  const answered = new Set(answeredIds)
+  const answered = new Map(answeredIds?.map((id, index) => [id, index + 1]))
   return snapshot.players.map((player) => ({
     id: player.playerId,
     nickname: player.nickname,
@@ -296,6 +296,7 @@ export function playersFromSnapshot(snapshot: Pick<RawSnapshot, 'players' | 'sub
     score: player.score,
     connected: player.connected,
     hasAnsweredCurrentClue: answeredIds ? answered.has(player.playerId) : undefined,
+    answerOrder: answered.get(player.playerId),
   }))
 }
 

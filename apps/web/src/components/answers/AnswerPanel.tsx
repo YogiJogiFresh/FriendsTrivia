@@ -9,6 +9,7 @@ import styles from './AnswerPanel.module.css'
 
 export interface AnswerSubmission {
   clueId: string
+  eventTimeMs: number
   /**
    * The exact value sent to the server's `player:answer` event: the
    * selected option's label text for multiple choice (the server matches
@@ -49,7 +50,7 @@ export function AnswerPanel({ clue, disabled = false, submitted = false, onSubmi
       priceValue >= clue.min && priceValue <= clue.max
   }, [clue, selectedOptionId, freeText, priceValue])
 
-  async function handleSubmitClick() {
+  async function handleSubmitClick(eventTimeMs: number) {
     if (pending.current || disabled || submitted || phase === 'submitted' || !hasAnswer) return
     pending.current = true
     setSubmitError(null)
@@ -61,7 +62,7 @@ export function AnswerPanel({ clue, disabled = false, submitted = false, onSubmi
           ? freeText
           : priceValue
     try {
-      await onSubmit?.({ clueId: clue.id, answer })
+      await onSubmit?.({ clueId: clue.id, answer, eventTimeMs })
       setPhase('submitted')
     } catch (error) {
       setSubmitError(error instanceof Error ? error.message : 'Could not submit that answer.')
@@ -74,7 +75,7 @@ export function AnswerPanel({ clue, disabled = false, submitted = false, onSubmi
   return (
     <form className={styles.panel} onSubmit={(event) => {
       event.preventDefault()
-      void handleSubmitClick()
+      void handleSubmitClick(event.timeStamp)
     }}>
       <div className={styles.content}>
       {children}

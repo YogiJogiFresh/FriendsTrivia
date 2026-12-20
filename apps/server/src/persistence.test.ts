@@ -187,11 +187,11 @@ describe('SQLite domain conformance', () => {
       room = await engine.selectClue(room, current.saved.categories[0]!.clues[0]!.id)
       const receivedAt = Date.now()
       room = await rooms.saveState(room.id, {
-        ...room.state, startedAt: new Date(receivedAt - 1000).toISOString(),
+        ...room.state, startedAt: new Date(receivedAt - 1000).toISOString(), answerWindowOpenedAtMs: receivedAt - 1000,
         deadline: new Date(receivedAt + 10).toISOString(),
       }, 'active', room.stateVersion)
       const blocked = engine.runRoom(room.id, () => new Promise<void>((resolve) => setTimeout(resolve, 30)))
-      const submission = engine.submitAnswer(room, current.player.id, 'Dancing Queen', receivedAt)
+      const submission = engine.submitAnswer(room, current.player.id, 'Dancing Queen', receivedAt, receivedAt - 1000)
       const closed = engine.closeAnswers(room)
       await blocked
       expect((await submission).receivedAt).toBe(new Date(receivedAt).toISOString())
@@ -209,7 +209,8 @@ describe('SQLite domain conformance', () => {
       const current = await game()
       let room = await engine.startGame(current.room)
       room = await engine.selectClue(room, current.saved.categories[0]!.clues[1]!.id)
-      await expect(engine.submitAnswer(room, current.player.id, 50, Date.parse(room.state.deadline!) + 1)).rejects.toThrow('Answers are closed')
+      const deadline = Date.parse(room.state.deadline!)
+      await expect(engine.submitAnswer(room, current.player.id, 50, deadline + 1, deadline - 1)).rejects.toThrow('Answers are closed')
       expect(await engine.recoverInterruptedGames()).toBe(1)
       room = (await rooms.getById(room.id))!
       expect(room.state.phase).toBe('PAUSED')

@@ -30,8 +30,10 @@ export function registerSocketServer(app: FastifyInstance, rooms: RoomRepository
       callback(allowed ? null : 'Cross-origin socket connections are not allowed', allowed)
     },
   })
-  interface PendingSnapshot { timer?: NodeJS.Timeout; full: boolean; running: boolean; dirty: boolean; queuedAt: number }
+  interface PendingSnapshot { timer?: NodeJS.Timeout; full: boolean; progress: boolean; running: boolean; dirty: boolean; queuedAt: number }
   const pendingSnapshots = new Map<string, PendingSnapshot>()
+  type Progress = Awaited<ReturnType<GameEngine['answerProgressSnapshot']>>
+  const pendingProgress = new Map<string, { timer: NodeJS.Timeout; latest: Progress }>()
   const adminTimers = new Map<string, NodeJS.Timeout>()
   function requireAdmin(socket: Socket): void {
     if (!adminAuth?.enabled) return
@@ -169,6 +171,10 @@ export function registerSocketServer(app: FastifyInstance, rooms: RoomRepository
       pending.full = false
       pending.dirty = false
       void diagnose('broadcast', (trace) => app.log.info({ diagnostic: trace }, 'Game diagnostic'), () => engine.runRoom(roomId, async () => {
+        // This read includes answers committed while waiting for the room queue.
+        pending.dirty = false
+        const progress = pending.progress
+        pending.progress = false
         diagnosticStage('coalesce_and_queue_wait', performance.now() - pending.queuedAt)
         const room = await rooms.getById(roomId)
         if (!room) return
@@ -178,7 +184,7 @@ export function registerSocketServer(app: FastifyInstance, rooms: RoomRepository
         const hasHost = Boolean(io.sockets.adapter.rooms.get(`host:${roomId}`)?.size)
         if (!hasHost && !io.sockets.adapter.rooms.get(`room:${roomId}`)?.size) return
         if (!full && !hasHost) {
-          io.to(`room:${room.id}`).emit('room:answer-progress', await engine.answerProgressSnapshot(room))
+          if (progress) io.to(`room:${room.id}`).emit('room:answer-progress', await engine.answerProgressSnapshot(room))
           return
         }
         const snapshots = await engine.snapshotPair(room, hasHost)
@@ -188,8 +194,7 @@ export function registerSocketServer(app: FastifyInstance, rooms: RoomRepository
             if (player?.data.role === 'player') rememberSnapshot(player, snapshots.public)
           }
           io.to(`room:${room.id}`).emit('room:snapshot', snapshots.public)
-        }
-        else {
+        } else if (progress) {
           const snapshot = snapshots.public
           io.to(`room:${room.id}`).emit('room:answer-progress', {
             code: snapshot.code, roomGeneration: snapshot.roomGeneration,
@@ -216,22 +221,39 @@ export function registerSocketServer(app: FastifyInstance, rooms: RoomRepository
     }, 50)
     pending.timer.unref()
   }
-  function queueSnapshot(roomId: string, full: boolean): void {
+  function queueSnapshot(roomId: string, full: boolean, progress = false): void {
     if (stopping) return
     const existing = pendingSnapshots.get(roomId)
     if (existing) {
       existing.full ||= full
+      existing.progress ||= progress
       if (existing.running) existing.dirty = true
       return
     }
-    const pending: PendingSnapshot = { full, running: false, dirty: false, queuedAt: performance.now() }
+    const pending: PendingSnapshot = { full, progress, running: false, dirty: false, queuedAt: performance.now() }
     pendingSnapshots.set(roomId, pending)
     scheduleSnapshot(roomId, pending)
   }
-  const broadcast = (roomId: string) => queueSnapshot(roomId, true)
-  const queueHostSnapshot = (roomId: string) => {
-    if (io.sockets.adapter.rooms.get(`host:${roomId}`)?.size ||
-      io.sockets.adapter.rooms.get(`room:${roomId}`)?.size) queueSnapshot(roomId, false)
+  const broadcast = (roomId: string) => {
+    clearTimeout(pendingProgress.get(roomId)?.timer)
+    pendingProgress.delete(roomId)
+    queueSnapshot(roomId, true)
+  }
+  const queueHostSnapshot = (roomId: string, progress?: Progress) => {
+    const watching = io.sockets.adapter.rooms.get(`room:${roomId}`)?.size
+    if (io.sockets.adapter.rooms.get(`host:${roomId}`)?.size || (watching && !progress)) queueSnapshot(roomId, false, !progress)
+    if (!watching || !progress || stopping) return
+    const pending = pendingProgress.get(roomId)
+    if (pending) {
+      pending.latest = progress
+      return
+    }
+    const timer = setTimeout(() => {
+      const update = pendingProgress.get(roomId)
+      pendingProgress.delete(roomId)
+      if (update) io.to(`room:${roomId}`).emit('room:answer-progress', update.latest)
+    }, 16)
+    pendingProgress.set(roomId, { timer: timer.unref(), latest: progress })
   }
   engine.on('roomUpdated', broadcast)
   engine.on('hostUpdated', queueHostSnapshot)
@@ -242,6 +264,8 @@ export function registerSocketServer(app: FastifyInstance, rooms: RoomRepository
     adminTimers.clear()
     for (const pending of pendingSnapshots.values()) clearTimeout(pending.timer)
     pendingSnapshots.clear()
+    for (const pending of pendingProgress.values()) clearTimeout(pending.timer)
+    pendingProgress.clear()
     for (const request of recoveryRequests.values()) clearTimeout(request.timer)
     recoveryRequests.clear()
     playerSockets.clear()
@@ -550,8 +574,16 @@ export function registerSocketServer(app: FastifyInstance, rooms: RoomRepository
         removeRequest(request, 'canceled')
       }, false)
     })
+    socket.on('player:clock', (_payload: unknown, ack: Ack) => {
+      handle(ack, async () => {
+        enforceInterval('player:clock', 1000)
+        if (socket.data.role !== 'player') throw new Error('Player authorization required')
+        return Date.now()
+      }, false)
+    })
     socket.on('player:answer', (payload: {
       answer?: unknown
+      tappedAtMs?: unknown
       requestId?: string
       expectedRoomGeneration?: string
       expectedAttempt?: number
@@ -568,7 +600,7 @@ export function registerSocketServer(app: FastifyInstance, rooms: RoomRepository
         if (socket.data.role !== 'player' || typeof socket.data.playerId !== 'string') {
           throw new Error('Player authorization required')
         }
-        return (await engine.submitAnswer(room, socket.data.playerId, payload.answer, receivedAtMs))
+        return engine.submitAnswer(room, socket.data.playerId, payload.answer, receivedAtMs, payload.tappedAtMs)
       }, true, payload?.requestId)
     })
     socket.on('player:wager', (payload: {

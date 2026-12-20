@@ -107,6 +107,11 @@ clue gain, including special awards, or show **No points gained this clue**.
 Host controls and Display show answered-player names in real time, without revealing their answers.
 Status-only player IDs are public progress data; player screens do not display the live names.
 On Display, answered names float across the clue area, including over the question, GIF and timer.
+Each number shows estimated Submit order, not points. Names appear after the answer is saved;
+numbers can change in place if an earlier tap arrives later. Phones estimate server time in the
+background. If timing is unavailable or outside the current window or the last second, the server
+uses receipt time. Network differences can still affect order. Deadlines and speed bonuses always
+use server receipt, never the phone's estimate.
 Bubbles bounce apart with a brief silent glow when they meet; controls remain clickable.
 Measured crowding switches to a compact static layout, without a fixed player-count cutoff.
 Bubbles freeze during pause/reconnection and remain until Reveal or leaving the clue.

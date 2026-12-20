@@ -39,7 +39,7 @@ export interface PlayerRoomResult {
   requestRecovery: (nickname: string) => Promise<void>
   answerSubmitted: boolean
   answerScopeKey: string | null
-  submitAnswer: (answer: string | number) => Promise<void>
+  submitAnswer: (answer: string | number, eventTimeMs: number) => Promise<void>
   submitWager: (amount: number) => Promise<void>
   submitSpecialVote: (playerId: string) => Promise<void>
   submitting: boolean
@@ -93,6 +93,45 @@ export function usePlayerRoom(roomCode: string): PlayerRoomResult {
   const lifecycle = useRef(0)
   const applySnapshotRef = useRef<(next: RawSnapshot) => void>(() => {})
   const synchronizeRef = useRef<() => Promise<void>>(async () => {})
+  const clock = useRef<{ offset: number; sampled: number; roundTrip: number } | null>(null)
+
+  useEffect(() => {
+    if (!playerId || connection !== 'connected') return
+    const socket = getSocket()
+    let generation = 0
+    function sample() {
+      if (!socket.connected || document.hidden || activePlayerIdRef.current !== playerId) return
+      const sent = performance.now()
+      const current = generation
+      socket.timeout(1000).emit('player:clock', {}, (error: Error | null, result?: { ok: boolean; data: number }) => {
+        if (error || !result?.ok || !Number.isSafeInteger(result.data) || current !== generation) return
+        const sampled = performance.now()
+        const roundTrip = sampled - sent
+        const previous = clock.current
+        if (roundTrip > 1000 || (previous && sampled - previous.sampled < 30_000 && roundTrip > previous.roundTrip)) return
+        // The midpoint maps monotonic DOM event times to server time without using the phone's clock.
+        clock.current = { sampled, roundTrip, offset: result.data - (sent + sampled) / 2 }
+      })
+    }
+    function reset() {
+      generation++
+      clock.current = null
+    }
+    function refresh() {
+      reset()
+      sample()
+    }
+    sample()
+    const timer = setInterval(sample, 15_000)
+    document.addEventListener('visibilitychange', refresh)
+    socket.on('disconnect', reset)
+    return () => {
+      reset()
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+      socket.off('disconnect', reset)
+    }
+  }, [roomCode, playerId, connection])
 
   useEffect(() => {
     let cancelled = false
@@ -421,7 +460,7 @@ export function usePlayerRoom(roomCode: string): PlayerRoomResult {
   }
 
   const submitAnswer = useCallback(
-    async (answer: string | number) => {
+    async (answer: string | number, eventTimeMs: number) => {
       if (!activePlayerIdRef.current) throw new Error('Wait until your seat reconnects.')
       if (pendingAnswer.current || uncertainScope.current || hasAnswer(latest.current, receipt.current))
         throw new Error('Your answer is already pending or submitted.')
@@ -433,7 +472,10 @@ export function usePlayerRoom(roomCode: string): PlayerRoomResult {
       setSubmitting(true)
       setSubmitError(null)
       try {
-        await emitWithAck('player:answer', { answer, ...expectedRoomContext(snapshot) })
+        const sample = clock.current
+        const tappedAtMs = sample && performance.now() - sample.sampled < 45_000
+          ? Math.round(eventTimeMs + sample.offset) : undefined
+        await emitWithAck('player:answer', { answer, tappedAtMs, ...expectedRoomContext(snapshot) })
         if (attempt === lifecycle.current && snapshot?.activeClue && snapshot.roomGeneration !== undefined) {
           const accepted = { clueId: snapshot.activeClue.id, attempt: snapshot.attempt ?? 0,
             window: snapshot.window ?? 0, roomGeneration: snapshot.roomGeneration }

@@ -136,7 +136,7 @@ export const statements = {
     "sqlite": "SELECT COUNT(*) AS count\n           FROM final_wagers w\n           JOIN players p ON p.id = w.player_id\n           WHERE w.room_id = ? AND w.clue_id = ? AND p.kicked = 0"
   },
   'clueInsertAnswer': {
-    "sqlite": "INSERT INTO submissions\n           (id, room_id, player_id, clue_id, answer_json, elapsed_ms,\n            clue_prompt, clue_type, category_title, received_at)\n           VALUES (?, ?, ?, ?, ?, ?, ?, ?, (\n             SELECT c.title FROM categories c WHERE c.id = ?\n           ), ?)"
+    "sqlite": "INSERT INTO submissions\n           (id, room_id, player_id, clue_id, answer_json, elapsed_ms,\n            clue_prompt, clue_type, category_title, received_at, tapped_at_ms)\n           VALUES (?, ?, ?, ?, ?, ?, ?, ?, (\n             SELECT c.title FROM categories c WHERE c.id = ?\n           ), ?, ?)"
   },
   'clueAwardedPoints': {
     "sqlite": "SELECT player_id AS playerId, COALESCE(points_awarded, 0) AS points\n         FROM submissions WHERE room_id = ? AND clue_id = ? AND points_awarded != 0"

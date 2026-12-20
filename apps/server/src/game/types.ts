@@ -37,6 +37,7 @@ export interface RoomState {
   usedClueIds: string[]
   deadline?: string | undefined
   startedAt?: string | undefined
+  answerWindowOpenedAtMs?: number | undefined
   remainingMs?: number | undefined
   linkHintDeadline?: string | undefined
   linkHintRemainingMs?: number | undefined

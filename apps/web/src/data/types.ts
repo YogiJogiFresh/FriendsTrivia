@@ -115,6 +115,7 @@ export interface Player {
   connected: boolean
   isHost?: boolean
   hasAnsweredCurrentClue?: boolean
+  answerOrder?: number
 }
 
 export interface LeaderboardEntry {

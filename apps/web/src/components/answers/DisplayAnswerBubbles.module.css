@@ -64,6 +64,15 @@
   overflow-wrap: anywhere;
 }
 
+.order {
+  display: inline-block;
+  width: 3.4ch;
+  flex: none;
+  font-size: 0.9em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .status {
   grid-column: 1 / -1;
   grid-row: 2;

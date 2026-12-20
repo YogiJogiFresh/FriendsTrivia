@@ -13,6 +13,14 @@ import { SqlitePackStore } from './sqlitePack.js'
 export type DomainSource = DatabaseSource | DomainStore
 const adapters = new WeakMap<object, DomainStore>()
 
+interface SubmissionRecord {
+  id: string; player_id: string; answer_json: string; elapsed_ms: number; received_at: string; tapped_at_ms: number | null
+}
+function readSubmission(row: SubmissionRecord): Submission {
+  return { id: row.id, playerId: row.player_id, answer: JSON.parse(row.answer_json), elapsedMs: row.elapsed_ms,
+    receivedAt: row.received_at, tappedAtMs: row.tapped_at_ms ?? undefined }
+}
+
 export function domainFrom(source: DomainSource): DomainStore {
   if ('rooms' in source) return source
   let store = adapters.get(source)
@@ -250,20 +258,20 @@ export function createSqliteStore(database: Persistence | Database.Database): Do
           const sorting = order === 'receipt' ? 'elapsed_ms, id' : order === 'priceEligible'
             ? 'CAST(answer_json AS REAL) DESC, player_id' : 'CAST(answer_json AS REAL), player_id'
           const args = order === 'receipt' ? [ref.id, attempt.clueId, limit + 1, offset] : [ref.id, attempt.clueId, target, limit + 1, offset]
-          return raw.prepare(`SELECT * FROM submissions WHERE room_id = ? AND clue_id = ?${filter} ORDER BY ${sorting} LIMIT ? OFFSET ?`).all(...args) as Array<{ id: string; player_id: string; answer_json: string; elapsed_ms: number; received_at: string }>
+          return raw.prepare(`SELECT * FROM submissions WHERE room_id = ? AND clue_id = ?${filter} ORDER BY ${sorting} LIMIT ? OFFSET ?`).all(...args) as SubmissionRecord[]
         })
         const offset = Number(request?.cursor ?? 0), limit = Math.max(1, Math.min(100, request?.limit ?? 100))
         const more = rows.length > limit
         if (more) rows.pop()
-        return { items: rows.map((row): Submission => ({ id: row.id, playerId: row.player_id, answer: JSON.parse(row.answer_json), elapsedMs: row.elapsed_ms, receivedAt: row.received_at })),
+        return { items: rows.map(readSubmission),
           ...(more ? { cursor: String(offset + limit) } : {}) }
       },
       async submissionForPlayer(ref, attempt, playerId) {
         await requireRef(ref)
         return db.transaction(async () => {
           const row = raw.prepare('SELECT * FROM submissions WHERE room_id = ? AND clue_id = ? AND player_id = ?').get(ref.id, attempt.clueId, playerId) as
-            { id: string; player_id: string; answer_json: string; elapsed_ms: number; received_at: string } | undefined
-          return row ? { id: row.id, playerId: row.player_id, answer: JSON.parse(row.answer_json), elapsedMs: row.elapsed_ms, receivedAt: row.received_at } : undefined
+            SubmissionRecord | undefined
+          return row ? readSubmission(row) : undefined
         })
       },
       async prepareResult(ref, expectedRevision, resultId, chunkIndex, chunk) {
@@ -344,7 +352,8 @@ export function createSqliteStore(database: Persistence | Database.Database): Do
               case 'submission':
                 if (change.window !== (current.state.window ?? 0)) throw new DomainError('stale_attempt', 'This answer window has changed')
                 await db.statement('clueInsertAnswer').run(change.submission.id, current.id, change.submission.playerId, change.clue.id,
-                  JSON.stringify(change.submission.answer), change.submission.elapsedMs, change.clue.prompt, change.clue.type, change.clue.categoryId, change.submission.receivedAt)
+                  JSON.stringify(change.submission.answer), change.submission.elapsedMs, change.clue.prompt, change.clue.type, change.clue.categoryId,
+                  change.submission.receivedAt, change.submission.tappedAtMs ?? null)
                 break
               case 'settle':
                 raw.prepare('INSERT INTO round_results VALUES (?, ?, ?, ?, NULL)').run(current.id, change.result.attempt.clueId, change.result.attempt.attempt, JSON.stringify(change.result))

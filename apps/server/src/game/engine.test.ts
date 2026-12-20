@@ -405,6 +405,46 @@ describe('game engine', () => {
     clues.mockRestore()
     game.engine.dispose()
   })
+  it('breaks equal tap times by receipt then player ID, independently of roster order', async () => {
+    const game = await createGame()
+    let room = await game.engine.selectClue(await game.engine.startGame(game.room), game.clueIds[0]!)
+    const ids = [game.playerOne.id, game.playerTwo.id].sort((a, b) => a.localeCompare(b))
+    for (const tied of [false, true]) {
+      const tap = Date.parse(room.state.startedAt!)
+      await game.engine.submitAnswer(room, ids[1]!, 'A', tap + 20, tap)
+      await game.engine.submitAnswer(room, ids[0]!, 'B', tap + (tied ? 20 : 30), tap)
+      expect((await game.engine.publicSnapshot(room)).answeredPlayerIds).toEqual(tied ? ids : [...ids].reverse())
+      if (!tied) room = await game.engine.resetClue(room)
+    }
+    game.engine.dispose()
+  })
+  it.each([-1001, 1, NaN, 0.5, 'invalid'])('falls back to receipt for an invalid tap offset %s', async offset => {
+    const game = await createGame()
+    const room = await game.engine.selectClue(await game.engine.startGame(game.room), game.clueIds[0]!)
+    const received = Date.parse(room.state.startedAt!) + 2000
+    await game.engine.submitAnswer(room, game.playerOne.id, 'A', received, typeof offset === 'number' ? received + offset : offset)
+    await game.engine.submitAnswer(room, game.playerTwo.id, 'B', received + 1, received - 999)
+    expect((await game.engine.publicSnapshot(room)).answeredPlayerIds).toEqual([game.playerTwo.id, game.playerOne.id])
+    game.engine.dispose()
+  })
+  it('does not publish an unsaved tap or backdate a new answer into a pause', async () => {
+    const game = await createGame()
+    let room = await game.engine.selectClue(await game.engine.startGame(game.room), game.clueIds[0]!)
+    room = await game.engine.resume(await game.engine.pause(room))
+    const opened = room.state.answerWindowOpenedAtMs!
+    await game.engine.publicSnapshot(room)
+    const progress = vi.fn()
+    game.engine.on('hostUpdated', progress)
+    vi.spyOn(game.rooms.store, 'commit').mockRejectedValueOnce(new Error('not saved'))
+    await expect(game.engine.submitAnswer(room, game.playerOne.id, 'A', opened + 10)).rejects.toThrow('not saved')
+    expect(progress).not.toHaveBeenCalled()
+    await game.engine.submitAnswer(room, game.playerOne.id, 'A', opened + 10, opened - 1)
+    await game.engine.submitAnswer(room, game.playerTwo.id, 'B', opened + 20, opened + 5)
+    const ids = [game.playerTwo.id, game.playerOne.id]
+    expect(progress).toHaveBeenLastCalledWith(room.id, expect.objectContaining({ answeredPlayerIds: ids }))
+    expect((await game.engine.publicSnapshot(room)).answeredPlayerIds).toEqual(ids)
+    game.engine.dispose()
+  })
   it('counts disconnected seats, ignores duplicates and kicked answers, and clears progress on reset', async () => {
     const game = await createGame()
     let room = await game.engine.startGame(game.room)

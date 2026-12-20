@@ -266,7 +266,7 @@ export function PlayPage() {
   } as CSSProperties : undefined
 
   function handleAnswerSubmit(submission: AnswerSubmission) {
-    return submitAnswer(submission.answer)
+    return submitAnswer(submission.answer, submission.eventTimeMs)
   }
 
   async function handleWagerSubmit(event: FormEvent<HTMLFormElement>) {

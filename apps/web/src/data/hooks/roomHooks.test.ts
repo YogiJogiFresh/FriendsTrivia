@@ -8,7 +8,8 @@ const harness = vi.hoisted(() => ({
   effects: [] as Array<{ callback: () => void | (() => void); deps: unknown[]; pending: boolean; cleanup?: () => void }>,
   stateIndex: 0, refIndex: 0, effectIndex: 0,
   listeners: new Map<string, Set<(...args: unknown[]) => void>>(),
-  socket: { connected: true, id: 'first', on: vi.fn(), off: vi.fn(), emit: vi.fn(), disconnect: vi.fn(), connect: vi.fn() },
+  socket: { connected: true, id: 'first', on: vi.fn(), off: vi.fn(), emit: vi.fn(), timeout: vi.fn(),
+    disconnect: vi.fn(), connect: vi.fn() },
   identities: new Map<string, { playerId: string; reconnectToken: string; nickname: string }>(),
   emit: vi.fn(),
   clear: vi.fn(),
@@ -87,6 +88,7 @@ beforeEach(() => {
   harness.emit.mockReset().mockResolvedValue(snapshot)
   harness.clear.mockClear()
   harness.socket.emit.mockClear()
+  harness.socket.timeout.mockReturnThis()
   harness.socket.disconnect.mockClear()
   harness.socket.connect.mockClear()
   harness.socket.on.mockImplementation((name: string, callback: (...args: unknown[]) => void) => {
@@ -110,6 +112,28 @@ describe('shared clue feedback', () => {
     answeredPlayerIds: [],
     answerProgress: { answered: 0, total: 1 },
   }
+  it('maps the submit event onto the server clock without waiting for another sample', async () => {
+    harness.emit.mockResolvedValue(active)
+    const now = vi.spyOn(performance, 'now').mockReturnValue(100)
+    render(() => usePlayerRoom('ROOM')); await settle()
+    const player = render(() => usePlayerRoom('ROOM'))
+    const sample = harness.socket.emit.mock.calls.find(([event]) => event === 'player:clock')!
+    now.mockReturnValue(140)
+    sample[2](null, { ok: true, data: 10_000 })
+    now.mockReturnValue(250)
+    await player.submitAnswer('answer', 200)
+    expect(harness.emit).toHaveBeenCalledWith('player:answer', expect.objectContaining({ tappedAtMs: 10_080 }))
+  })
+  it('discards a clock reply from before suspension and submits without waiting for sync', async () => {
+    harness.emit.mockResolvedValue(active)
+    render(() => usePlayerRoom('ROOM')); await settle()
+    const player = render(() => usePlayerRoom('ROOM'))
+    const sample = harness.socket.emit.mock.calls.find(([event]) => event === 'player:clock')!
+    document.dispatchEvent(new Event('visibilitychange'))
+    sample[2](null, { ok: true, data: 10_000 })
+    await player.submitAnswer('answer', performance.now())
+    expect(harness.emit).toHaveBeenCalledWith('player:answer', expect.objectContaining({ tappedAtMs: undefined }))
+  })
   it('restores public status IDs after a progress/bootstrap race and rejects the previous attempt', async () => {
     let resolve!: (value: RawSnapshot) => void
     harness.emit.mockReturnValue(new Promise<RawSnapshot>(done => { resolve = done }))

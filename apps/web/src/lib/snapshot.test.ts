@@ -121,6 +121,13 @@ describe('answer progress', () => {
     })
   })
 
+  it('renumbers earlier taps in place without reordering player slots', () => {
+    const players = [active.players[0]!, { ...active.players[0]!, playerId: 'bee' }]
+    const first = playersFromSnapshot({ players, answeredPlayerIds: ['alex'] })
+    const both = playersFromSnapshot({ players, answeredPlayerIds: ['bee', 'alex'] })
+    expect(first.map(player => player.answerOrder)).toEqual([1, undefined])
+    expect(both.map(player => [player.id, player.answerOrder])).toEqual([['alex', 2], ['bee', 1]])
+  })
   it('prefers public eligible IDs over private submissions and clears names for a fresh attempt', () => {
     expect(playersFromSnapshot({ ...active, submissions: [{ playerId: 'alex', elapsedMs: 1, receivedAt: '' }] })[0]
       ?.hasAnsweredCurrentClue).toBe(false)

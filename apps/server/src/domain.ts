@@ -82,6 +82,7 @@ export interface BoardEntry {
 }
 export interface Submission {
   id: string; playerId: string; answer: unknown; elapsedMs: number; receivedAt: string
+  tappedAtMs?: number | undefined
 }
 export interface FinalWager { playerId: string; amount: number }
 export interface RoundOutcome {

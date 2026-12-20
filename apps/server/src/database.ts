@@ -206,6 +206,7 @@ export const migrations = [
     );
   `,
   `ALTER TABLE players ADD COLUMN avatar_id TEXT;`,
+  `ALTER TABLE submissions ADD COLUMN tapped_at_ms INTEGER;`,
 ] as const
 
 export function openDatabase(databasePath: string): Database.Database {

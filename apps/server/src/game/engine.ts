@@ -11,6 +11,13 @@ import type { GamePhase, RoomRecord, RoomState, SpecialType } from './types.js'
 import { diagnosticTime } from '../diagnostics.js'
 type ClueRow = GameClue
 type SubmissionRow = Submission
+type AnswerTime = Pick<Submission, 'playerId' | 'receivedAt' | 'tappedAtMs'>
+
+function orderedIds(times: AnswerTime[]) {
+  return times.sort((a, b) => (a.tappedAtMs ?? Date.parse(a.receivedAt)) - (b.tappedAtMs ?? Date.parse(b.receivedAt)) ||
+    a.receivedAt.localeCompare(b.receivedAt) || a.playerId.localeCompare(b.playerId))
+    .map(({ playerId }) => playerId)
+}
 const allowedTransitions: Record<GamePhase, readonly GamePhase[]> = {
   LOBBY: ['BOARD'],
   BOARD: ['CLUE_READY', 'FINAL_WAGER', 'FINISHED', 'PAUSED'],
@@ -49,10 +56,12 @@ export class GameEngine extends EventEmitter {
   private stopped = false
   private readonly timers = new Map<string, NodeJS.Timeout>();
   private readonly hintTimers = new Map<string, NodeJS.Timeout>()
+  private readonly liveAnswers = new Map<string, { revision: string; generation: string; total: number; times: AnswerTime[] }>()
   dispose(): void {
     this.stopped = true
     for (const timer of this.timers.values()) clearTimeout(timer)
     this.timers.clear()
+    this.liveAnswers.clear()
     for (const timer of this.hintTimers.values()) clearTimeout(timer)
     this.hintTimers.clear()
   }
@@ -118,24 +127,30 @@ export class GameEngine extends EventEmitter {
     const eligible = this.activeSpecial(room) === 'forced_player'
       ? players.filter(({ playerId }) => playerId === room.state.forcedPlayerId)
       : players
-    const answered = new Set(submissions.filter(({ answer }) => answer !== null).map(({ playerId }) => playerId))
-    const answeredPlayerIds = eligible.filter(({ playerId }) => answered.has(playerId)).map(({ playerId }) => playerId)
+    const eligibleIds = new Set(eligible.map(({ playerId }) => playerId))
+    const times = submissions
+      .filter(({ answer, playerId }) => answer !== null && eligibleIds.has(playerId))
+      .map(({ playerId, receivedAt, tappedAtMs }) => ({ playerId, receivedAt, tappedAtMs }))
+    if (accepting && this.timers.has(room.id) && this.rooms.pendingChange()?.kind === 'none') {
+      this.liveAnswers.set(room.id, { revision: room.revision, generation: room.ref.generation, total: eligible.length, times })
+    }
+    const answeredPlayerIds = orderedIds(times)
     return { players, submissions, answeredPlayerIds: showStatus ? answeredPlayerIds : undefined, answerProgress: accepting ? {
       answered: answeredPlayerIds.length,
       total: eligible.length,
     } : undefined }
   }
+  private progress(room: RoomRecord, state: { answerProgress: { answered: number; total: number } | undefined; answeredPlayerIds: string[] | undefined }) {
+    return {
+      code: room.code, roomGeneration: room.ref.generation,
+      stateVersion: room.stateVersion, snapshotSequence: ++this.snapshotSequence,
+      phase: room.state.phase, clueId: room.state.activeClueId,
+      attempt: room.state.attempt ?? 0, window: room.state.window ?? 0,
+      answerProgress: state.answerProgress, answeredPlayerIds: state.answeredPlayerIds,
+    }
+  }
   async answerProgressSnapshot(room: RoomRecord) {
-    return this.readRoom(room.id, async (current) => {
-      const { answerProgress, answeredPlayerIds } = await this.answerState(current, false)
-      return {
-        code: current.code, roomGeneration: current.ref.generation,
-        stateVersion: current.stateVersion, snapshotSequence: ++this.snapshotSequence,
-        phase: current.state.phase, clueId: current.state.activeClueId,
-        attempt: current.state.attempt ?? 0, window: current.state.window ?? 0,
-        answerProgress, answeredPlayerIds,
-      }
-    })
+    return this.readRoom(room.id, async current => this.progress(current, await this.answerState(current, false)))
   }
   async snapshotPair(room: RoomRecord, includeHost = true) {
     return diagnosticTime('snapshot', () => this.readRoom(room.id, async (room) => {
@@ -431,6 +446,7 @@ export class GameEngine extends EventEmitter {
         window: (room.state.window ?? 0) + 1,
         deadline: new Date(openedAtMs + timerSeconds * 1000).toISOString(),
         startedAt: new Date(openedAtMs).toISOString(),
+        answerWindowOpenedAtMs: openedAtMs,
         ...this.startHint(clue, openedAtMs),
       }, 'active'))
       this.scheduleClose(updated, timerSeconds * 1000)
@@ -459,6 +475,7 @@ export class GameEngine extends EventEmitter {
         window: (room.state.window ?? 0) + 1,
         deadline: new Date(openedAtMs + timerSeconds * 1000).toISOString(),
         startedAt: new Date(openedAtMs).toISOString(),
+        answerWindowOpenedAtMs: openedAtMs,
         ...this.startHint(clue, openedAtMs),
       }, 'active'))
       this.scheduleClose(roomAfter, timerSeconds * 1000)
@@ -466,7 +483,7 @@ export class GameEngine extends EventEmitter {
 
     })
   }
-  async submitAnswer(room: RoomRecord, playerId: string, answer: unknown, receivedAtMs = Date.now()): Promise<{
+  async submitAnswer(room: RoomRecord, playerId: string, answer: unknown, receivedAtMs = Date.now(), tapEstimate?: unknown): Promise<{
     submissionId: string
     receivedAt: string
   }> {
@@ -479,8 +496,7 @@ export class GameEngine extends EventEmitter {
       if (room.state.deadline && receivedAtMs > Date.parse(room.state.deadline)) {
         throw new Error('Answers are closed')
       }
-      const player = (await this.rooms.getPlayer(playerId))
-      if (!player || player.roomId !== room.id || player.kicked)
+      if (!this.rooms.current().activeScores.some(player => player.playerId === playerId))
         throw new Error('Player not found')
       if (this.activeSpecial(room) === 'forced_player' &&
         room.state.forcedPlayerId !== playerId) {
@@ -492,11 +508,26 @@ export class GameEngine extends EventEmitter {
       this.validateAnswer(clue, answer)
       const startedAt = room.state.startedAt ? Date.parse(room.state.startedAt) : receivedAtMs
       const elapsedMs = Math.max(0, receivedAtMs - startedAt)
+      // Only live display order may use a client estimate, never scoring or deadlines.
+      const tappedAtMs = typeof tapEstimate === 'number' && Number.isSafeInteger(tapEstimate) &&
+        tapEstimate >= (room.state.answerWindowOpenedAtMs ?? startedAt) &&
+        tapEstimate >= receivedAtMs - 1000 && tapEstimate <= receivedAtMs ? tapEstimate : receivedAtMs
       const receivedAt = new Date(receivedAtMs).toISOString()
       const submissionId = createId()
       this.rooms.setChange({ kind: 'submission', attempt: this.attempt(room), window: room.state.window ?? 0, clue,
-        submission: { id: submissionId, playerId, answer, elapsedMs, receivedAt } })
-      this.emitHostUpdate(room.id)
+        submission: { id: submissionId, playerId, answer, elapsedMs, receivedAt, tappedAtMs } })
+      // A queued snapshot can sit behind the entire burst. Advance only a known, committed roster.
+      const live = this.liveAnswers.get(room.id)
+      const revision = room.revision
+      this.rooms.afterCommit(() => {
+        if (live && live.revision === revision && live.generation === room.ref.generation && answer !== null) {
+          live.revision = room.revision
+          live.times.push({ playerId, receivedAt, tappedAtMs })
+          this.emit('hostUpdated', room.id, this.progress(room, {
+            answerProgress: { answered: live.times.length, total: live.total }, answeredPlayerIds: orderedIds(live.times),
+          }))
+        } else this.emit('hostUpdated', room.id)
+      })
       return { submissionId, receivedAt }
 
     })
@@ -605,6 +636,7 @@ export class GameEngine extends EventEmitter {
           ? undefined
           : new Date(openedAtMs + timerSeconds * 1000).toISOString(),
         startedAt: special ? undefined : new Date(openedAtMs).toISOString(),
+        answerWindowOpenedAtMs: special ? undefined : openedAtMs,
         specialVotes: {},
         forcedPlayerId: undefined,
         revealedAt: undefined,
@@ -701,6 +733,7 @@ export class GameEngine extends EventEmitter {
         startedAt: elapsedBeforePause !== undefined
           ? new Date(resumedAtMs - elapsedBeforePause).toISOString()
           : room.state.startedAt,
+        answerWindowOpenedAtMs: elapsedBeforePause !== undefined ? resumedAtMs : undefined,
       }, 'active'))
       if ((target === 'ACCEPTING_ANSWERS' || target === 'FINAL_QUESTION') && remainingMs) {
         this.scheduleClose(updated, remainingMs)
@@ -1267,6 +1300,7 @@ export class GameEngine extends EventEmitter {
       const timer = this.timers.get(roomId)
       if (timer) clearTimeout(timer)
       this.timers.delete(roomId)
+      this.liveAnswers.delete(roomId)
     })
   }
   private async requireRoom(roomId: string): Promise<RoomRecord> {
@@ -1277,8 +1311,5 @@ export class GameEngine extends EventEmitter {
   }
   private emitUpdate(roomId: string): void {
     this.rooms.afterCommit(() => this.emit('roomUpdated', roomId))
-  }
-  private emitHostUpdate(roomId: string): void {
-    this.rooms.afterCommit(() => this.emit('hostUpdated', roomId))
   }
 }

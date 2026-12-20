@@ -463,6 +463,55 @@ describe('socket persistence acknowledgements', () => {
     expect((await game.rooms.getById(game.room.id))!.state.phase).toBe('LOBBY')
   })
 
+  it.each([false, true])('orders committed answers by tap without changing receipt times (cloud: %s)', async cloud => {
+    const game = await fixture(cloud)
+    const first = await game.client(), second = await game.client()
+    const code = game.room.code
+    expect((await emit(first, 'player:clock', {})).ok).toBe(false)
+    const a = (await emit<Joined>(first, 'player:join', { code, nickname: 'One' })).data!
+    const b = (await emit<Joined>(second, 'player:join', { code, nickname: 'Two' })).data!
+    const room = await game.engine.selectClue(await game.engine.startGame(game.room), game.clueId)
+    const opened = Date.parse(room.state.startedAt!)
+    const clock = await emit<number>(second, 'player:clock', {})
+    expect(clock.data).toBeGreaterThanOrEqual(opened)
+    const context = { expectedRoomGeneration: room.ref.generation, expectedAttempt: room.state.attempt,
+      expectedWindow: room.state.window, answer: 50 }
+    await vi.waitFor(() => expect(Date.now()).toBeGreaterThan(opened))
+    const one = await emit(first, 'player:answer', { ...context, tappedAtMs: opened + 1 })
+    expect(one.ok).toBe(true)
+    expect((await game.engine.answerProgressSnapshot(room)).answeredPlayerIds).toEqual([a.playerId])
+    const two = await emit(second, 'player:answer', { ...context, tappedAtMs: opened })
+    expect(two.ok).toBe(true)
+    expect((await game.engine.answerProgressSnapshot(room)).answeredPlayerIds).toEqual([b.playerId, a.playerId])
+    const pair = await game.engine.snapshotPair(room)
+    expect(pair.public.answeredPlayerIds).toEqual([b.playerId, a.playerId])
+    expect(pair.host?.submissions).toContainEqual({ playerId: b.playerId, receivedAt: two.data!.receivedAt,
+      elapsedMs: Date.parse(two.data!.receivedAt!) - opened })
+    expect(JSON.stringify(pair)).not.toContain('tappedAtMs')
+  })
+  it('publishes saved names without waiting for the host board read', async () => {
+    const game = await fixture()
+    const guest = await game.client(), host = await game.client(), display = await game.client()
+    const code = game.room.code
+    const joined = (await emit<Joined>(guest, 'player:join', { code, nickname: 'Alex' })).data!
+    await emit(host, 'host:connect', { code, hostToken: game.hostToken })
+    await emit(display, 'room:watch', { code })
+    const room = await game.engine.selectClue(await game.engine.startGame(game.room), game.clueId)
+    await new Promise(resolve => setTimeout(resolve, 150))
+    const board = game.rooms.store.board.bind(game.rooms.store)
+    let release!: () => void
+    const gate = new Promise<void>(resolve => { release = resolve })
+    vi.spyOn(game.rooms.store, 'board').mockImplementationOnce(async ref => { await gate; return board(ref) })
+    const progress = vi.fn(), snapshots = vi.fn()
+    display.on('room:answer-progress', progress)
+    host.on('host:snapshot', snapshots)
+    try {
+      expect((await emit(guest, 'player:answer', { answer: 50, expectedStateVersion: room.stateVersion })).ok).toBe(true)
+      await vi.waitFor(() => expect(progress).toHaveBeenCalledWith(expect.objectContaining({ answeredPlayerIds: [joined.playerId] })))
+      expect(snapshots).not.toHaveBeenCalled()
+    } finally { release() }
+    await vi.waitFor(() => expect(snapshots).toHaveBeenCalledTimes(1))
+  })
   it('publishes small coalesced progress for 50 players without a host or per-viewer board reads', async () => {
     const game = await fixture(true)
     const players = await Promise.all(Array.from({ length: 50 }, () => game.client()))

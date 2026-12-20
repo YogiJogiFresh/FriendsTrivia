@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { resolveContentPath } from './content.js'
-import { openDatabase } from './database.js'
+import { migrations, openDatabase } from './database.js'
 import { PackRepository } from './repositories/packs.js'
 import { RoomRepository } from './repositories/rooms.js'
 const databases: ReturnType<typeof openDatabase>[] = []
@@ -12,7 +12,7 @@ describe('database', () => {
   it('applies migrations idempotently', () => {
     const database = openDatabase(':memory:')
     databases.push(database)
-    expect(database.pragma('user_version', { simple: true })).toBe(10)
+    expect(database.pragma('user_version', { simple: true })).toBe(migrations.length)
     expect(database
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'rooms'")
       .get()).toBeDefined()

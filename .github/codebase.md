@@ -109,6 +109,14 @@ Display's Final-wager leaderboard opts into individual rendering, capped at five
 normal leaderboards retain team grouping.
 Current-attempt answered-player IDs travel with full snapshots and the existing
 coalesced/fenced answer-progress updates; only host/Display render live names.
+`usePlayerRoom` samples `player:clock` to translate submit events into optional
+`tappedAtMs` estimates on `player:answer`. The engine stores a bounded display
+time alongside receipt time in SQLite and Cosmos. Live IDs sort by that time,
+then receipt and player ID. Display bubbles show ordinals without moving slots.
+During a timed clue, an authoritative snapshot seeds a revision-checked list
+of answer times. Post-commit updates can publish progress independently of
+the queued host read. A stale or absent list falls back to a snapshot read.
+Settlement and deadlines continue to use server timing only.
 `lib\answerBreakdown.ts` derives eligible choice percentages and exact named text
 from settled results, while `components\leaderboard\RoundResults.tsx` renders them
 with the unchanged leaderboard on all three screens, only during LEADERBOARD.
